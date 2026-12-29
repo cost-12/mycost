@@ -9,6 +9,7 @@ import {
 import {
   addOfferToProduct,
   addPriceSnapshot,
+  canonicalizeExistingDatabaseRecords,
   createCuratedProduct,
   deleteCuratedProduct,
   deleteOffer,
@@ -19,6 +20,7 @@ import {
 } from "./deals-store.ts";
 import { parsePublicLinkMetadata } from "./link-parser.ts";
 import {
+  applySecurityHeaders,
   buildCorsHeaders,
   errorResponse,
   jsonResponse,
@@ -40,6 +42,96 @@ import {
 } from "./types.ts";
 
 const DEALS_CACHE_KEY_PATH = "/__cache/curated-deals-v1";
+const GITHUB_CACHE_TTL_SECS = 3600;
+
+async function handleCachedGitHubProfile(
+  request: Request,
+  handle: string,
+  ctx: WorkerExecutionContext,
+  corsHeaders: Record<string, string>
+): Promise<Response> {
+  const safeHandle = handle.trim().replace(/^@/, "");
+  if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})$/.test(safeHandle)) {
+    return errorResponse("Handle do GitHub inválido.", 400, corsHeaders);
+  }
+
+  const edgeCache = caches.default;
+  const cacheReq = new Request(
+    new URL(`/__cache/github-v1/${encodeURIComponent(safeHandle.toLowerCase())}`, request.url).toString(),
+    { method: "GET" }
+  );
+
+  if (edgeCache) {
+    const cached = await edgeCache.match(cacheReq);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      for (const [k, v] of Object.entries(corsHeaders)) headers.set(k, v);
+      headers.set("X-Cache", "HIT");
+      return new Response(cached.body, { status: cached.status, headers });
+    }
+  }
+
+  const ghHeaders = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "mycost-cloudflare-worker/1.0",
+  };
+
+  const [uRes, rRes] = await Promise.all([
+    fetch(`https://api.github.com/users/${encodeURIComponent(safeHandle)}`, { headers: ghHeaders }),
+    fetch(
+      `https://api.github.com/users/${encodeURIComponent(safeHandle)}/repos?sort=updated&per_page=12`,
+      { headers: ghHeaders }
+    ),
+  ]);
+
+  if (!uRes.ok) {
+    return errorResponse(`GitHub API retornou HTTP ${uRes.status}.`, 502, corsHeaders);
+  }
+
+  const uData = (await uRes.json()) as { public_repos?: number; followers?: number; login?: string };
+  const rData = rRes.ok
+    ? ((await rRes.json()) as Array<{
+        full_name?: string;
+        language?: string | null;
+        description?: string | null;
+        html_url?: string;
+      }>)
+    : [];
+
+  const payload = {
+    profile: {
+      login: uData.login || safeHandle,
+      public_repos: Number(uData.public_repos ?? 0),
+      followers: Number(uData.followers ?? 0),
+    },
+    repos: Array.isArray(rData)
+      ? rData.map((r) => ({
+          full_name: r.full_name || "",
+          language: r.language || null,
+          description: r.description || null,
+          html_url: r.html_url || "",
+        }))
+      : [],
+    cached_at: new Date().toISOString(),
+  };
+
+  const response = jsonResponse(
+    payload,
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": `public, max-age=${GITHUB_CACHE_TTL_SECS}, s-maxage=${GITHUB_CACHE_TTL_SECS}, stale-while-revalidate=7200`,
+        "X-Cache": "MISS",
+      },
+    },
+    corsHeaders
+  );
+
+  if (edgeCache) {
+    ctx.waitUntil(edgeCache.put(cacheReq, response.clone()));
+  }
+  return response;
+}
 
 async function invalidatePublicDealsCache(requestUrl: string): Promise<void> {
   const edgeCache = caches.default;
@@ -132,10 +224,15 @@ export default {
       }
 
       // ======================================================================
-      // Public Curated Deals Showcase (Multi-platform + Price History)
+      // Public Curated Deals Showcase & Edge-Cached GitHub Profile
       // ======================================================================
       if (pathname === "/api/deals" && method === "GET") {
         return handlePublicDeals(request, env, ctx, corsHeaders);
+      }
+
+      if (pathname === "/api/github" && method === "GET") {
+        const handle = url.searchParams.get("handle") || "cost-12";
+        return handleCachedGitHubProfile(request, handle, ctx, corsHeaders);
       }
 
       // ======================================================================
@@ -261,7 +358,15 @@ export default {
           );
         }
 
-        // POST /api/admin/products/:id/refresh-apify — updates prices for active offers via Apify
+        // POST /api/admin/maintenance/canonicalize — cleans legacy tracking URLs, slug titles & filler verdicts in D1
+        if (pathname === "/api/admin/maintenance/canonicalize" && method === "POST") {
+          const summary = await canonicalizeExistingDatabaseRecords(env);
+          ctx.waitUntil(invalidatePublicDealsCache(request.url));
+          logInfo("admin_d1_canonicalize_completed", { ...summary });
+          return jsonResponse(summary, { headers: { "Cache-Control": "no-store" } }, corsHeaders);
+        }
+
+        // POST /api/admin/products/:id/refresh-apify — updates prices (and backfills image_url) via Apify
         const refreshMatch = pathname.match(/^\/api\/admin\/products\/([a-zA-Z0-9-]+)\/refresh-apify$/);
         if (refreshMatch && method === "POST") {
           if (!env.APIFY_API_TOKEN?.trim()) {
@@ -276,12 +381,17 @@ export default {
           }
 
           let updatedOffers = 0;
+          let backfilledImageUrl: string | null = target.image_url;
           const errors: Array<{ offer_id: string; platform: string; reason: string }> = [];
 
           for (const offer of target.offers) {
             if (!isApifySupportedPlatform(offer.platform)) continue;
             try {
               const meta = await extractSingleUrlViaApify(offer.url, env);
+              if (meta && !backfilledImageUrl && meta.image_url) {
+                backfilledImageUrl = meta.image_url;
+                await updateCuratedProduct(productId, { image_url: backfilledImageUrl }, env);
+              }
               if (meta && meta.price !== null && meta.price > 0) {
                 await updateOffer(
                   offer.id,
@@ -308,6 +418,7 @@ export default {
               product_id: productId,
               checked_offers: target.offers.length,
               updated_offers: updatedOffers,
+              image_backfilled: Boolean(!target.image_url && backfilledImageUrl),
               errors,
             },
             { headers: { "Cache-Control": "no-store" } },
@@ -546,7 +657,8 @@ export default {
       }
 
       if (env.ASSETS) {
-        return env.ASSETS.fetch(request);
+        const assetRes = await env.ASSETS.fetch(request);
+        return applySecurityHeaders(assetRes);
       }
 
       return errorResponse("Recurso não encontrado.", 404, corsHeaders);

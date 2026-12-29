@@ -12,11 +12,15 @@ export function logError(event: string, error: unknown, data: Record<string, unk
 export function buildCorsHeaders(request: Request, env: Env): Record<string, string> {
   const configured = (env.ALLOWED_ORIGIN || "*").trim();
   const requestOrigin = request.headers.get("Origin");
-  let allowOrigin = configured;
+  let allowOrigin = "*";
 
-  if (configured !== "*" && requestOrigin) {
+  if (configured !== "*") {
     const allowedList = configured.split(",").map((s) => s.trim()).filter(Boolean);
-    allowOrigin = allowedList.includes(requestOrigin) ? requestOrigin : allowedList[0] || "*";
+    if (requestOrigin && allowedList.includes(requestOrigin)) {
+      allowOrigin = requestOrigin;
+    } else {
+      allowOrigin = allowedList[0] || "*";
+    }
   }
 
   return {
@@ -28,6 +32,25 @@ export function buildCorsHeaders(request: Request, env: Env): Record<string, str
   };
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+export function applySecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(key)) headers.set(key, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export function jsonResponse(
   data: unknown,
   init: { status?: number; headers?: Record<string, string> } = {},
@@ -35,6 +58,7 @@ export function jsonResponse(
 ): Response {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
+    ...SECURITY_HEADERS,
     ...corsHeaders,
     ...(init.headers || {}),
   });
@@ -84,14 +108,9 @@ export async function timingSafeSecretEqual(provided: string, expected: string):
 }
 
 /**
- * Extracts admin credential from `Authorization: Bearer <secret>`,
- * `X-Admin-Secret`, or optional `?admin_key=<secret>` (for browser redirects like OAuth login).
+ * Extracts admin credential from `Authorization: Bearer <secret>` or `X-Admin-Secret`.
  */
-export async function verifyAdminRequest(
-  request: Request,
-  env: Env,
-  options: { allowQueryParam?: boolean } = {}
-): Promise<boolean> {
+export async function verifyAdminRequest(request: Request, env: Env): Promise<boolean> {
   if (!env.ADMIN_SECRET) {
     return false;
   }
@@ -107,36 +126,6 @@ export async function verifyAdminRequest(
     if (headerSecret) provided = headerSecret.trim();
   }
 
-  if (!provided && options.allowQueryParam) {
-    const url = new URL(request.url);
-    const querySecret = url.searchParams.get("admin_key");
-    if (querySecret) provided = querySecret.trim();
-  }
-
   if (!provided) return false;
   return timingSafeSecretEqual(provided, env.ADMIN_SECRET);
-}
-
-export function generateSecureHex(byteLength = 32): string {
-  const bytes = new Uint8Array(byteLength);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-export function base64UrlEncode(buffer: ArrayBuffer | Uint8Array): string {
-  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-export async function generatePkcePair(): Promise<{ verifier: string; challenge: string }> {
-  const randomBytes = new Uint8Array(32);
-  crypto.getRandomValues(randomBytes);
-  const verifier = base64UrlEncode(randomBytes);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  const challenge = base64UrlEncode(digest);
-  return { verifier, challenge };
 }

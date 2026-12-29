@@ -3,11 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09090E">
+<link rel="icon" type="image/png" href="./favicon.ico">
+<link rel="canonical" href="https://mycost.apps-6a2.workers.dev/">
 <title>Thiago Silva Costa — Desenvolvedor Full-Stack &amp; Hub Pessoal</title>
 <meta name="description" content="Perfil profissional e hub pessoal de Thiago Silva Costa — Desenvolvedor Full-Stack, estudante de ADS no IFMA Campus Grajaú, projetos, agenda, anotações rápidas e vitrine de achados custo-benefício.">
 <meta property="og:title" content="Thiago Silva Costa — Desenvolvedor Full-Stack &amp; Hub Pessoal">
 <meta property="og:description" content="Desenvolvedor Full-Stack &amp; Estudante de ADS no IFMA Campus Grajaú. Projetos Web/Cloud/Desktop/Linux, agenda pessoal, anotações técnicas e vitrine custo-benefício.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://mycost.apps-6a2.workers.dev/">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Thiago Silva Costa — Desenvolvedor Full-Stack &amp; Hub Pessoal">
+<meta name="twitter:description" content="Desenvolvedor Full-Stack &amp; Estudante de ADS no IFMA Campus Grajaú. Projetos, agenda, anotações rápidas e vitrine de achados custo-benefício.">
 <script>
 try {
   var _t = JSON.parse(localStorage.getItem("tsc.theme.v1") || "null");
@@ -2215,7 +2223,7 @@ html[data-theme="liquid"] .liquid-stage {
 html[data-theme="liquid"] .liquid-backdrop-img {
   position: absolute;
   inset: 0;
-  background-image: url("./src/assets/images/liquid_blur_ambient_1798510074976.jpg");
+  background-image: url("./src/assets/images/liquid_blur_ambient_1798510074976.webp");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -4209,8 +4217,19 @@ const APP = (() => {
   function safeUrl(url) {
     const raw = String(url || "").trim();
     if (!raw) return "";
-    if (/^https?:\/\//i.test(raw)) return raw;
-    return "https://" + raw;
+    // Reject explicit non-http(s) schemes (javascript:, data:, vbscript:, file:, etc.)
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) && !/^https?:\/\//i.test(raw)) {
+      return "";
+    }
+    const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/+/, "")}`;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+      if (!parsed.hostname) return "";
+      return parsed.href;
+    } catch {
+      return "";
+    }
   }
 
   function normText(str) {
@@ -4863,7 +4882,7 @@ const APP = (() => {
       <!-- A. HERO / WORK PROFILE -->
       <section class="hero-sec" id="hero" data-surface="sodium">
         <div class="hero-liquid-stage" aria-hidden="true">
-          <img class="hero-liquid-img" src="./src/assets/images/liquid_blur_hero_1798510075796.jpg" alt="" decoding="async" referrerpolicy="no-referrer">
+          <img class="hero-liquid-img" src="./src/assets/images/liquid_blur_hero_1798510075796.webp" alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer">
         </div>
         <div class="grid hero-meta-strip">
           <div class="hero-id-block">
@@ -5124,6 +5143,7 @@ const APP = (() => {
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;">
                 <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker (ou vazio em modo offline)" style="flex:1;min-width:220px;max-width:340px;">
                 <button type="button" class="btn-primary btn-sm t-micro" id="deal-check-worker-btn"><span>${state.dealsAdminUnlocked ? "Revalidar" : "Desbloquear Admin"}</span></button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-canonicalize-d1-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>Higienizar D1</button>
                 <button type="button" class="btn-outline btn-sm t-micro" id="deal-admin-logout-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>Sair</button>
               </div>
               <span class="t-micro t-muted" id="deal-worker-status" aria-live="polite">${esc(state.dealsAdminStatusMsg)}</span>
@@ -5870,13 +5890,38 @@ const APP = (() => {
     if (document.getElementById("github-hub")) renderGitHubHub();
 
     try {
-      const [uRes, rRes] = await Promise.all([
-        fetch(`https://api.github.com/users/${encodeURIComponent(targetHandle)}`),
-        fetch(`https://api.github.com/users/${encodeURIComponent(targetHandle)}/repos?sort=updated&per_page=12`)
-      ]);
-      if (!uRes.ok) throw new Error("GitHub API error");
-      const uData = await uRes.json();
-      const rData = rRes.ok ? await rRes.json() : [];
+      let uData = null;
+      let rData = [];
+      let loadedFromEdge = false;
+
+      // Prefer Worker edge-cached proxy (1h TTL) to avoid client-side 60 req/h GitHub rate limits
+      try {
+        const proxyRes = await fetch(`/api/github?handle=${encodeURIComponent(targetHandle)}`, {
+          headers: { Accept: "application/json" }
+        });
+        const ct = proxyRes.headers.get("content-type") || "";
+        if (proxyRes.ok && ct.includes("application/json")) {
+          const proxyJson = await proxyRes.json();
+          if (proxyJson && proxyJson.profile && typeof proxyJson.profile.public_repos === "number") {
+            uData = proxyJson.profile;
+            rData = Array.isArray(proxyJson.repos) ? proxyJson.repos : [];
+            loadedFromEdge = true;
+          }
+        }
+      } catch {
+        // Fallback to direct GitHub REST API (e.g. local Vite dev server without Worker)
+      }
+
+      if (!loadedFromEdge) {
+        const [uRes, rRes] = await Promise.all([
+          fetch(`https://api.github.com/users/${encodeURIComponent(targetHandle)}`),
+          fetch(`https://api.github.com/users/${encodeURIComponent(targetHandle)}/repos?sort=updated&per_page=12`)
+        ]);
+        if (!uRes.ok) throw new Error("GitHub API error");
+        uData = await uRes.json();
+        rData = rRes.ok ? await rRes.json() : [];
+      }
+
       state.github.liveProfile = { public_repos: uData.public_repos, followers: uData.followers };
       state.github.liveRepos = Array.isArray(rData) ? rData : [];
       state.github.statusMsg = dict().projects.github.syncedOk(targetHandle, uData.public_repos);
@@ -6104,6 +6149,32 @@ const APP = (() => {
   /* ==========================================================================
      8. QUICK NOTES (AUTO-SAVE SCRATCHPAD / CARDS)
      ========================================================================== */
+  let notesSaveTimer = null;
+  let notesSaveDirty = false;
+
+  function flushNotesSave() {
+    if (notesSaveTimer !== null) {
+      window.clearTimeout(notesSaveTimer);
+      notesSaveTimer = null;
+    }
+    if (!notesSaveDirty) return;
+    notesSaveDirty = false;
+    storageSet(KEYS.notes, state.notes);
+    markNotesSaved();
+  }
+
+  function scheduleNotesSave() {
+    notesSaveDirty = true;
+    if (notesSaveTimer !== null) window.clearTimeout(notesSaveTimer);
+    notesSaveTimer = window.setTimeout(() => {
+      notesSaveTimer = null;
+      if (!notesSaveDirty) return;
+      notesSaveDirty = false;
+      storageSet(KEYS.notes, state.notes);
+      markNotesSaved();
+    }, 300);
+  }
+
   function initNotesSection() {
     const t = dict().notes;
     const tagFilters = document.getElementById("notes-tag-filters");
@@ -6115,12 +6186,14 @@ const APP = (() => {
     tagFilters.addEventListener("click", e => {
       const btn = e.target.closest("button[data-note-tag]");
       if (!btn) return;
+      flushNotesSave();
       state.notesTag = btn.dataset.noteTag;
       renderNotes();
     });
 
     const search = document.getElementById("notes-search");
     search.addEventListener("input", () => {
+      flushNotesSave();
       state.notesQuery = search.value;
       renderNotes();
     });
@@ -6131,6 +6204,11 @@ const APP = (() => {
     });
 
     document.getElementById("notes-reset-btn").addEventListener("click", () => {
+      if (notesSaveTimer !== null) {
+        window.clearTimeout(notesSaveTimer);
+        notesSaveTimer = null;
+      }
+      notesSaveDirty = false;
       state.notes = JSON.parse(JSON.stringify(DATA.defaultNotes));
       state.notesTag = "all";
       state.notesQuery = "";
@@ -6138,6 +6216,15 @@ const APP = (() => {
       storageSet(KEYS.notes, state.notes);
       markNotesSaved();
       renderNotes();
+    });
+
+    const onUnloadFlush = () => flushNotesSave();
+    window.addEventListener("beforeunload", onUnloadFlush);
+    window.addEventListener("pagehide", onUnloadFlush);
+    state.cleanups.push(() => {
+      flushNotesSave();
+      window.removeEventListener("beforeunload", onUnloadFlush);
+      window.removeEventListener("pagehide", onUnloadFlush);
     });
 
     renderNotesComposer();
@@ -6262,16 +6349,16 @@ const APP = (() => {
       </article>
     `).join("");
 
-    // Inline auto-save handlers
+    // Inline auto-save handlers (300ms debounced persistence + immediate flush on blur)
     grid.querySelectorAll("[data-note-edit-title]").forEach(inp => {
       inp.addEventListener("input", () => {
         const note = state.notes.find(n => n.id === inp.dataset.noteEditTitle);
         if (!note) return;
         note.title = inp.value;
         note.updatedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        storageSet(KEYS.notes, state.notes);
-        markNotesSaved();
+        scheduleNotesSave();
       });
+      inp.addEventListener("blur", flushNotesSave);
     });
 
     grid.querySelectorAll("[data-note-edit-body]").forEach(ta => {
@@ -6280,9 +6367,9 @@ const APP = (() => {
         if (!note) return;
         note.body = ta.value;
         note.updatedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        storageSet(KEYS.notes, state.notes);
-        markNotesSaved();
+        scheduleNotesSave();
       });
+      ta.addEventListener("blur", flushNotesSave);
     });
 
     grid.querySelectorAll("[data-note-edit-tag]").forEach(sel => {
@@ -6290,6 +6377,8 @@ const APP = (() => {
         const note = state.notes.find(n => n.id === sel.dataset.noteEditTag);
         if (!note) return;
         note.tag = sel.value;
+        notesSaveDirty = false;
+        if (notesSaveTimer !== null) { window.clearTimeout(notesSaveTimer); notesSaveTimer = null; }
         storageSet(KEYS.notes, state.notes);
         markNotesSaved();
         renderNotes();
@@ -6301,6 +6390,8 @@ const APP = (() => {
         const note = state.notes.find(n => n.id === btn.dataset.notePin);
         if (!note) return;
         note.pinned = !note.pinned;
+        notesSaveDirty = false;
+        if (notesSaveTimer !== null) { window.clearTimeout(notesSaveTimer); notesSaveTimer = null; }
         storageSet(KEYS.notes, state.notes);
         markNotesSaved();
         renderNotes();
@@ -6310,6 +6401,8 @@ const APP = (() => {
     grid.querySelectorAll("[data-note-del]").forEach(btn => {
       btn.addEventListener("click", () => {
         state.notes = state.notes.filter(n => n.id !== btn.dataset.noteDel);
+        notesSaveDirty = false;
+        if (notesSaveTimer !== null) { window.clearTimeout(notesSaveTimer); notesSaveTimer = null; }
         storageSet(KEYS.notes, state.notes);
         markNotesSaved();
         renderNotes();
@@ -6331,7 +6424,7 @@ const APP = (() => {
     "5g": "5G", "4g": "4G", "nfc": "NFC", "oled": "OLED", "amoled": "AMOLED",
     "ips": "IPS", "va": "VA", "lcd": "LCD", "led": "LED", "hd": "HD", "fhd": "FHD",
     "qhd": "QHD", "4k": "4K", "hdr": "HDR", "ram": "RAM", "ssd": "SSD", "nvme": "NVMe",
-    "hdd": "HDD", "usb": "USB", "usbc": "USB-C", "hdmi": "HDMI", "wifi": "Wi-Fi",
+    "hdd": "HDD", "usb": "USB", "usbc": "USB-C", "usb-c": "USB-C", "hdmi": "HDMI", "wifi": "Wi-Fi", "wi-fi": "Wi-Fi",
     "rgb": "RGB", "hz": "Hz", "gb": "GB", "tb": "TB", "mp": "MP", "mah": "mAh",
     "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU", "rtx": "RTX", "rx": "RX",
     "pc": "PC", "ps5": "PS5", "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL",
@@ -6672,6 +6765,7 @@ const APP = (() => {
     const t = dict().deals;
     const adminBtn = document.getElementById("deals-admin-toggle-btn");
     const adminBar = document.getElementById("deals-admin-bar");
+    const canonicalizeBtn = document.getElementById("deal-canonicalize-d1-btn");
     const logoutBtn = document.getElementById("deal-admin-logout-btn");
     const toggleFormBtn = document.getElementById("deals-toggle-form");
     const resetBtn = document.getElementById("deals-reset-btn");
@@ -6681,6 +6775,7 @@ const APP = (() => {
 
     if (adminBtn) adminBtn.textContent = state.dealsAdminUnlocked ? "Admin ativo ✓" : "Admin";
     if (adminBar) adminBar.hidden = !state.dealsAdminPanelOpen;
+    if (canonicalizeBtn) canonicalizeBtn.hidden = !(state.dealsAdminUnlocked && state.dealsApiAvailable);
     if (logoutBtn) logoutBtn.hidden = !state.dealsAdminUnlocked;
     if (toggleFormBtn) {
       toggleFormBtn.hidden = !state.dealsAdminUnlocked;
@@ -6770,6 +6865,7 @@ const APP = (() => {
 
     const adminToggleBtn = document.getElementById("deals-admin-toggle-btn");
     const adminSecretInput = document.getElementById("deal-admin-secret");
+    const canonicalizeD1Btn = document.getElementById("deal-canonicalize-d1-btn");
     const adminLogoutBtn = document.getElementById("deal-admin-logout-btn");
     const toggleFormBtn = document.getElementById("deals-toggle-form");
     const form = document.getElementById("deals-form");
@@ -6784,6 +6880,25 @@ const APP = (() => {
         syncDealsAdminChrome();
         if (state.dealsAdminPanelOpen && adminSecretInput && !state.dealsAdminUnlocked) {
           adminSecretInput.focus();
+        }
+      });
+    }
+
+    if (canonicalizeD1Btn) {
+      canonicalizeD1Btn.addEventListener("click", async () => {
+        if (!state.dealsAdminUnlocked || !state.dealsApiAvailable) return;
+        canonicalizeD1Btn.disabled = true;
+        state.dealsAdminStatusMsg = "Higienizando URLs e títulos no D1...";
+        syncDealsAdminChrome();
+        try {
+          const summary = await adminApiRequest("/api/admin/maintenance/canonicalize", { method: "POST" });
+          state.dealsAdminStatusMsg = `D1 higienizado · ${summary.offers_updated || 0}/${summary.offers_checked || 0} oferta(s) e ${summary.products_updated || 0}/${summary.products_checked || 0} produto(s) atualizados.`;
+          await reloadDealsFromWorker(true);
+        } catch (err) {
+          state.dealsAdminStatusMsg = `Erro na higienização D1: ${err.message}`;
+          syncDealsAdminChrome();
+        } finally {
+          canonicalizeD1Btn.disabled = false;
         }
       });
     }
@@ -7137,9 +7252,11 @@ const APP = (() => {
     const stats = computeDealStats(deal);
     const isAdmin = state.dealsAdminUnlocked;
     const bestOffer = stats.offers[0];
-    const bestHref = bestOffer ? safeUrl(bestOffer.url) : `https://www.google.com/search?q=${encodeURIComponent(deal.name)}`;
+    const bestHref = (bestOffer && safeUrl(bestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(deal.name)}`;
 
-    const offersHtml = stats.offers.map((o, idx) => `
+    const offersHtml = stats.offers.map((o, idx) => {
+      const safeOfferHref = safeUrl(o.url) || bestHref;
+      return `
       <div class="deal-offer-row ${idx === 0 ? "is-best" : ""}">
         <div class="deal-offer-left">
           <div class="deal-offer-plat t-micro">
@@ -7151,11 +7268,12 @@ const APP = (() => {
         </div>
         <div style="display:inline-flex;align-items:center;gap:10px;">
           <span class="deal-offer-price t-mono t-small">${esc(formatBrl(o.price))}</span>
-          <a class="btn-outline btn-sm t-micro" style="height:30px;padding:0 10px;" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
+          <a class="btn-outline btn-sm t-micro" style="height:30px;padding:0 10px;" href="${esc(safeOfferHref)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
           ${isAdmin && stats.offers.length > 1 ? `<button type="button" class="btn-text t-micro" style="min-height:28px;" data-modal-del-offer="${esc(o.id)}">×</button>` : ""}
         </div>
       </div>
-    `).join("");
+    `;
+    }).join("");
 
     const historyHtml = stats.history.map((h, idx) => {
       const prev = idx > 0 ? Number(stats.history[idx - 1].price) : null;
@@ -7535,7 +7653,8 @@ const APP = (() => {
       const stLabel = t.statuses[d.status] || d.status;
       const stColor = STATUS_COLORS[d.status] || DATA.tokens.ink;
       const bestOffer = stats.offers[0];
-      const offerHref = bestOffer ? safeUrl(bestOffer.url) : `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
+      const offerHref = (bestOffer && safeUrl(bestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
+      const safeThumbUrl = d.imageUrl ? safeUrl(d.imageUrl) : "";
       const condBadgeCls = d.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used";
       const condLabel = t.conditions[d.conditionScope] || d.conditionScope;
       const targetGapBadge = !stats.belowTarget && stats.deltaToTarget > 0
@@ -7561,7 +7680,7 @@ const APP = (() => {
             </div>
 
             <div class="deal-title-wrap">
-              ${d.imageUrl ? `<img class="deal-thumb" src="${esc(safeUrl(d.imageUrl))}" alt="${esc(d.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+              ${safeThumbUrl ? `<img class="deal-thumb" src="${esc(safeThumbUrl)}" alt="${esc(d.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
               <div style="min-width:0;flex:1;">
                 <h3 class="t-h3 deal-title-clamp" title="${esc(d.name)}">${esc(d.name)}</h3>
                 <div class="deal-price-meta">
@@ -7575,7 +7694,7 @@ const APP = (() => {
 
             <div class="deal-offers-box">
               ${stats.offers.slice(0, 3).map((o, idx) => `
-                <a class="deal-offer-row ${idx === 0 ? "is-best" : ""}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">
+                <a class="deal-offer-row ${idx === 0 ? "is-best" : ""}" href="${esc(safeUrl(o.url) || offerHref)}" target="_blank" rel="noopener noreferrer">
                   <div class="deal-offer-left">
                     <span class="deal-offer-plat t-micro">
                       <span>${esc(o.platform)}</span>

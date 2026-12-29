@@ -30,7 +30,7 @@
     }
   ],
   "vars": {
-    "ALLOWED_ORIGIN": "*",
+    "ALLOWED_ORIGIN": "https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787",
     "PUBLIC_DEALS_CACHE_TTL": "300"
   }
 }

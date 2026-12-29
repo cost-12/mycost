@@ -1,5 +1,5 @@
 import type { Env } from "./env.d.ts";
-import { detectPlatform, normalizePublicUrl } from "./link-parser.ts";
+import { detectPlatform, formatSmartTitle, normalizePublicUrl } from "./link-parser.ts";
 import type {
   CreateOfferInput,
   CreateProductInput,
@@ -461,4 +461,92 @@ export async function deletePriceSnapshot(snapshotId: string, env: Env): Promise
     .bind(snapshotId)
     .run();
   return (res.meta.changes ?? 0) > 0;
+}
+
+const LEGACY_FILLER_TEXT = new Set([
+  "Item acompanhado na curadoria multi-plataforma.",
+  "Comparado entre plataformas na curadoria manual.",
+  "Conferir frete, reputação e estado do anúncio.",
+]);
+
+/**
+ * Cleans legacy records in D1:
+ * - Canonicalizes tracking-heavy offer URLs (Amazon ASIN, Mercado Livre polycard, utm_*)
+ * - Clears legacy generic placeholder verdict/pros/cons strings to NULL
+ * - Applies smart title-casing to unformatted all-lowercase slug titles
+ */
+export async function canonicalizeExistingDatabaseRecords(env: Env): Promise<{
+  offers_checked: number;
+  offers_updated: number;
+  products_checked: number;
+  products_updated: number;
+}> {
+  const [offersRes, productsRes] = await Promise.all([
+    env.DB.prepare("SELECT id, url FROM product_offers").all<{ id: string; url: string }>(),
+    env.DB.prepare("SELECT id, name, pros, cons, verdict FROM curated_products").all<{
+      id: string;
+      name: string;
+      pros: string | null;
+      cons: string | null;
+      verdict: string | null;
+    }>(),
+  ]);
+
+  const nowIso = new Date().toISOString();
+  const statements = [];
+  let offersUpdated = 0;
+  let productsUpdated = 0;
+
+  for (const offer of offersRes.results) {
+    try {
+      const cleanUrl = normalizePublicUrl(offer.url).toString();
+      if (cleanUrl !== offer.url) {
+        statements.push(
+          env.DB.prepare("UPDATE product_offers SET url = ?, updated_at = ? WHERE id = ?").bind(
+            cleanUrl,
+            nowIso,
+            offer.id
+          )
+        );
+        offersUpdated++;
+      }
+    } catch {
+      // Leave unparseable URL untouched
+    }
+  }
+
+  for (const prod of productsRes.results) {
+    const isLowerSlugTitle =
+      prod.name.split(/\s+/).length >= 4 && prod.name.slice(1) === prod.name.slice(1).toLowerCase();
+    const nextName = isLowerSlugTitle ? formatSmartTitle(prod.name) : prod.name;
+    const nextPros = prod.pros && LEGACY_FILLER_TEXT.has(prod.pros.trim()) ? null : prod.pros;
+    const nextCons = prod.cons && LEGACY_FILLER_TEXT.has(prod.cons.trim()) ? null : prod.cons;
+    const nextVerdict =
+      prod.verdict && LEGACY_FILLER_TEXT.has(prod.verdict.trim()) ? null : prod.verdict;
+
+    if (
+      nextName !== prod.name ||
+      nextPros !== prod.pros ||
+      nextCons !== prod.cons ||
+      nextVerdict !== prod.verdict
+    ) {
+      statements.push(
+        env.DB.prepare(
+          "UPDATE curated_products SET name = ?, pros = ?, cons = ?, verdict = ?, updated_at = ? WHERE id = ?"
+        ).bind(nextName, nextPros, nextCons, nextVerdict, nowIso, prod.id)
+      );
+      productsUpdated++;
+    }
+  }
+
+  if (statements.length > 0) {
+    await env.DB.batch(statements);
+  }
+
+  return {
+    offers_checked: offersRes.results.length,
+    offers_updated: offersUpdated,
+    products_checked: productsRes.results.length,
+    products_updated: productsUpdated,
+  };
 }

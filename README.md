@@ -1,181 +1,205 @@
 # Documentação Técnica de Manutenção
 
-Documentação voltada exclusivamente à manutenção, operação de build, arquitetura interna, persistência de estado e pontos de atenção técnicos do repositório.
+Documentação voltada exclusivamente à manutenção, operação de build/deploy, arquitetura front-end e backend edge (Cloudflare Workers + D1 + Apify), persistência de estado, segurança e governança técnica do repositório `mycost`.
 
 ---
 
 ## 1. Visão Geral da Arquitetura
 
-O projeto é uma aplicação front-end estática **monolítica em arquivo único** (`index.html`), implementada em **HTML5, CSS3 e JavaScript puro (ES2022+, `"use strict"`)**, sem frameworks de runtime e sem backend próprio. O **Vite 8** atua apenas como servidor de desenvolvimento e empacotador estático em modo MPA (`appType: 'mpa'`, `base: './'`).
+O projeto combina:
+
+1. **Front-end estático monolítico (`index.html`)** — HTML5, CSS3 e JavaScript puro (ES2022+, `"use strict"`), empacotado pelo **Vite 8** (`appType: 'mpa'`, `base: './'`) para `dist/`.
+2. **Backend Edge em Cloudflare Workers (`worker/`)** — serve os assets estáticos de `dist/` via binding `ASSETS` (com headers de segurança HTTP) e expõe a API `/api/*` para:
+   - vitrine de **Achados, Comparação Multi-Plataforma & Histórico por Períodos** persistida em **Cloudflare D1** (`mycost-deals-db`);
+   - extração e busca sob demanda em marketplaces (**OLX, Mercado Livre, Amazon BR e Shopee BR**) via **Apify Store Actors**;
+   - proxy com cache na edge para a **GitHub REST API** (`/api/github`).
 
 ### Estrutura do Repositório
 
 | Caminho | Função técnica |
 | --- | --- |
-| `index.html` | Monólito da aplicação (~5.979 linhas): pre-paint script, CSS completo (2 temas), shell HTML, dicionário i18n, dados estáticos e engine JS (`APP`). |
-| `vite.config.ts` | Configuração do Vite + plugin customizado `aisSyncStaticAndImportmapPlugin` responsável por importmaps e cópia de assets estáticos no build. |
-| `package.json` | Scripts de execução, build e checagem de tipos (`tsc --noEmit`). |
-| `tsconfig.json` | Configuração TypeScript restrita exclusivamente a `vite.config.ts`. |
-| `metadata.json` | Metadados de provisionamento/plataforma (`name`, `description`, `majorCapabilities`). |
-| `src/assets/images/` | Imagens JPEG (1376×768) usadas como backdrop no tema `liquid` (`liquid_blur_ambient_*.jpg` e `liquid_blur_hero_*.jpg`). |
-| `public/favicon.ico` | Favicon estático (duplicado na raiz e em `dist/`; arquivo PNG 512×512 com extensão `.ico`). |
-| `index.css` | Arquivo vazio (0 bytes), não referenciado por `index.html`. |
-| `dist/` | Saída de build estático gerada por `vite build`. |
+| `index.html` | Monólito do front-end (~7.880 linhas): SEO/meta, pre-paint script, CSS completo (2 temas), shell HTML, dicionário `I18N`, `DATA` e engine `APP`. |
+| `worker/index.ts` | Roteador HTTP do Cloudflare Worker (`/api/health`, `/api/deals`, `/api/github`, `/api/admin/*` e fallback para `env.ASSETS`). |
+| `worker/deals-store.ts` | Camada de acesso e transações em lote (`env.DB.batch`) no Cloudflare D1 + rotina de higienização `canonicalizeExistingDatabaseRecords`. |
+| `worker/link-parser.ts` | Detecção de plataforma, canonicalização de URLs (remoção de tracking/UTM/ASIN), formatação inteligente de títulos (`formatSmartTitle`) e parser público OG/JSON-LD com proteção SSRF. |
+| `worker/apify-client.ts` | Cliente da API Apify (`run-sync-get-dataset-items`) para busca e extração em OLX, Mercado Livre, Amazon BR e Shopee BR. |
+| `worker/security.ts` | Allowlist de CORS, headers de segurança HTTP (`applySecurityHeaders`, `jsonResponse`), logs JSON estruturados e autenticação `ADMIN_SECRET` em tempo constante (SHA-256 + `timingSafeEqual`). |
+| `worker/types.ts` / `worker/env.d.ts` | Tipos de domínio (`CuratedProductWithDetails`, ofertas, snapshots) e tipagem dos bindings do Worker (`DB`, `ASSETS`, secrets). |
+| `migrations/0001_curated_deals.sql` | Schema inicial do Cloudflare D1 (`curated_products`, `product_offers`, `price_snapshots` e índices). |
+| `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas (`ALLOWED_ORIGIN`, `PUBLIC_DEALS_CACHE_TTL`). |
+| `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
+| `src/assets/images/` | Backdrops otimizados em WebP (1376×768) do tema `liquid` (`liquid_blur_ambient_*.webp` ~23 KB e `liquid_blur_hero_*.webp` ~35 KB). |
+| `public/favicon.ico` | Favicon estático único (copiado automaticamente pelo Vite para `dist/favicon.ico`). |
+| `package.json` / `tsconfig*.json` | Scripts de build, checagem de tipos (`tsconfig.json` + `tsconfig.worker.json`) e comandos Wrangler. |
+| `.env.example` / `.gitignore` | Template de variáveis/secrets locais e exclusões de build/segredos (`dist/`, `.wrangler/`, `.dev.vars`). |
+| `.github/ISSUE_TEMPLATE/` | Formulários estruturados do GitHub Issues (`improvement.yml`, `bug.yml`, `config.yml`). |
 
 ---
 
-## 2. Ambiente, Scripts e Pipeline de Build
+## 2. Ambiente, Scripts, Variáveis e Deploy
 
 ### Pré-requisitos
-- Node.js (compatível com Vite 8 / `@types/node` 22) ou Bun.
+- Node.js 22+ (compatível com Vite 8 e `@types/node` 22) ou Bun.
+- Wrangler (`npx wrangler`) para desenvolvimento/deploy do projeto com `wrangler.jsonc` (ou Cloudflare CLI `cf` para inspeção de recursos da conta).
 
 ### Scripts (`package.json`)
 
 ```bash
-npm run dev      # Sobe Vite dev server em 0.0.0.0:3000
-npm run build    # Gera bundle estático em dist/
-npm run preview  # Serve dist/ localmente para validação de produção
-npm run lint     # Executa tsc --noEmit (valida apenas vite.config.ts)
+npm run dev                # Sobe Vite dev server em 0.0.0.0:3000 (modo estático/fallback)
+npm run build              # Gera bundle estático em dist/
+npm run preview            # Serve dist/ localmente
+npm run lint               # Executa tsc --noEmit && tsc -p tsconfig.worker.json --noEmit
+npm run worker:dev         # Executa Worker + D1 local + dist/ via Wrangler
+npm run worker:deploy      # Publica Worker e assets (executar npm run build antes)
+npm run worker:types       # Gera tipos de bindings a partir de wrangler.jsonc
+npm run db:migrate:local   # Aplica migrations/ no D1 local
+npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 ```
 
-> **Hooks automáticos**: `predev`, `prebuild` e `prelint` executam `[ -d node_modules/.bin ] || bun install || npm install` caso `node_modules/.bin` não exista.
+> **Hooks automáticos**: `predev`, `prebuild` e `prelint` garantem a instalação de `node_modules/.bin` quando ausente.
+
+### Variáveis e Secrets do Cloudflare Worker
+
+| Nome | Tipo | Origem | Função |
+| --- | --- | --- | --- |
+| `ADMIN_SECRET` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Chave Bearer exigida em todas as rotas `/api/admin/*`. |
+| `APIFY_API_TOKEN` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Token da Apify usado em `/api/admin/parse-link`, `/api/admin/apify/search` e `/api/admin/products/:id/refresh-apify`. |
+| `ALLOWED_ORIGIN` | Var (`wrangler.jsonc`) | `https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787` | Lista CSV de origens permitidas em CORS (sempre reflete apenas uma origem válida por resposta). |
+| `PUBLIC_DEALS_CACHE_TTL` | Var (`wrangler.jsonc`) | `"300"` | TTL em segundos do cache de borda em `GET /api/deals`. |
+
+> **Atenção operacional**: no dashboard da Cloudflare, `ADMIN_SECRET` e `APIFY_API_TOKEN` devem ser cadastrados em **Settings → Variables and Secrets (Runtime)**, e **não** apenas em *Builds → Build variables*. Nunca commite `.dev.vars` ou `.env`.
 
 ### Comportamento do Build (`vite.config.ts`)
 
-1. **Descoberta de entradas (`discoverHtmlInputs`)**: percorre o repositório procurando arquivos `.html` (ignorando `SKIP_DIRS`: `node_modules`, `dist`, `build`, `.git`, `.aistudio`, `.build-outputs`, `public`). `index.html` é registrado sob a chave `main`.
-2. **Plugin `aisSyncStaticAndImportmapPlugin`**:
-   - **`resolveId` / `rollupOptions.external`**: lê blocos `<script type="importmap">` nos HTMLs e marca especificadores mapeados como externos no Rollup.
-   - **`transformIndexHtml` (`order: 'post'`)**: move blocos `importmap` para o início do `<head>` (`hoistImportmapsFirst`).
-   - **`closeBundle()`**: percorre a raiz do projeto e copia para `dist/` todo arquivo que não seja `.html`, `.ts`, `.tsx`, dotfile, `SKIP_DIRS` ou `WRAPPER_META_FILES` (`package.json`, locks, `tsconfig.json`, `metadata.json`, `vite.config.*`), caso ainda não exista no destino.
-3. **Regra crítica de assets**: as imagens de `src/assets/images/` são referenciadas por caminho relativo literal no CSS (`url("./src/assets/images/...")`) e no HTML (`<img src="./src/assets/images/...">`) sem import ES. Elas chegam em `dist/` **exclusivamente** por causa do `closeBundle()`. Alterar ou remover esse hook quebra o carregamento das imagens em produção.
-4. **Configurações adicionais**: `build.assetsInlineLimit: 0` (desabilita inline em data URI) e `optimizeDeps.noDiscovery: true`.
+1. **`discoverHtmlInputs`**: descobre arquivos `.html` ignorando `SKIP_DIRS` (`node_modules`, `dist`, `build`, `.git`, `.aistudio`, `.build-outputs`, `public`, `worker`, `migrations`) e dotfiles (incluindo `.github`).
+2. **`aisSyncStaticAndImportmapPlugin`**:
+   - mantém suporte a `<script type="importmap">` externos;
+   - em `closeBundle()`, copia para `dist/` arquivos estáticos não `.html`/`.ts`/`.tsx` fora de `SKIP_DIRS` e `WRAPPER_META_FILES`.
+3. **Regra crítica de assets**: `liquid_blur_hero_*.webp` é referenciado via string literal em JS (`<img src="./src/assets/images/...">`) e chega em `dist/src/assets/images/` via `closeBundle()`. `liquid_blur_ambient_*.webp` é empacotado via CSS em `dist/assets/`. `public/favicon.ico` é copiado nativamente pelo Vite para `dist/favicon.ico`.
 
 ---
 
 ## 3. Anatomia Interna de `index.html`
 
-O arquivo segue uma divisão fixa por blocos de linha:
-
 | Bloco | Linhas aprox. | Responsabilidade |
 | --- | --- | --- |
-| `<head>` + Pre-paint script | `1–19` | Meta tags, hidratação síncrona do tema via `localStorage["tsc.theme.v1"]` (evita FOUC) e importação das fontes Google (`Inter Tight` e `JetBrains Mono`). |
-| CSS — Tema base (`editorial`) | `20–1860` | Tokens `:root`, grid responsivo de 4/8/12 colunas, superfícies (`data-surface`), componentes e media queries (`390px`, `768px`, `1024px`, `1200px`, `1440px`). |
-| CSS — Override (`liquid`) | `1861–2807` | Sobrescritas sob `html[data-theme="liquid"]`: tokens `--lq-*`, glassmorphism (`backdrop-filter`), orbes animados, grain SVG inline e backdrops. |
-| Shell HTML estático | `2809–2867` | Camadas ambientes, header (3 zonas), menu overlay mobile, `<main id="main">` (vazio no SSR/HTML), `<footer id="site-footer">`, `<dialog id="detail-dialog">` e canvases (`#trail-canvas`, `#wipe-canvas`). |
-| JS — `I18N` | `2875–3300` | Dicionários `pt-BR` (default) e `en-US` com textos e funções interpoladoras. |
-| JS — `DATA` | `3305–3637` | Tokens de cor, wordmark, mapas de glifos bitmap (`glyphs` e `glyphsBold`), catálogo de projetos, baseline do GitHub e datasets iniciais (`defaultNotes`, `defaultDeals`). |
-| JS — Engine `APP` (IIFE) | `3642–5975` | Estado global, storage, scheduler `rAF`, renderização DOM, canvas, CRUDs, integração GitHub e observers. Inicializado em `DOMContentLoaded` via `APP.init()`. |
+| `<head>` + Pre-paint script | `1–27` | Meta tags SEO/OG/Twitter, `<link rel="canonical">`, `theme-color`, `favicon.ico`, hidratação síncrona do tema (`tsc.theme.v1`) e Google Fonts (`Inter Tight`, `JetBrains Mono`). |
+| CSS — Tema base (`editorial`) | `28–2150` | Tokens `:root`, grid responsivo 4/8/12 colunas, superfícies (`data-surface`), componentes, vitrine de achados e media queries (`390px`–`1440px`). |
+| CSS — Override (`liquid`) | `2151–3206` | Sobrescritas sob `html[data-theme="liquid"]`: tokens `--lq-*`, glassmorphism, backdrops WebP, orbes e grain SVG. |
+| Shell HTML estático | `3207–3273` | Camadas ambientes, header, menu mobile, `<main id="main">`, `<footer id="site-footer">`, `<dialog id="detail-dialog">` e canvases (`#trail-canvas`, `#wipe-canvas`). |
+| JS — `I18N` | `3274–3757` | Dicionários `pt-BR` (padrão) e `en-US`. |
+| JS — `DATA` | `3758–4172` | Tokens de cor, wordmark, mapas de glifos bitmap (`glyphs` e `glyphsBold`), projetos, baseline GitHub e datasets de fallback (`defaultNotes`, `defaultDeals`). |
+| JS — Engine `APP` (IIFE) | `4173–7881` | Estado, storage, debounce de notas, clientes `/api/deals` e `/api/github`, modo visitante vs Admin D1/Apify, gráficos sparkline, canvas e observers (`APP.init()`). |
 
 ---
 
-## 4. Sistema de Temas, Superfícies e CSS
+## 4. Backend Edge: Rotas API, D1 e Apify
+
+### Rotas Públicas
+
+| Método e Rota | Cache | Descrição |
+| --- | --- | --- |
+| `GET /api/health` | `no-store` | Checagem rápida de saúde do Worker + disponibilidade de `DB` (`SELECT 1`). |
+| `GET /api/deals` | Edge Cache (`s-maxage=300`, `stale-while-revalidate=600`) | Retorna lista completa de produtos curados com ofertas ativas e histórico de preços do D1. Invalidado automaticamente após mutações admin. |
+| `GET /api/github?handle=<user>` | Edge Cache (`s-maxage=3600`, `stale-while-revalidate=7200`) | Proxy cacheado para `api.github.com/users/{handle}` + `/repos?sort=updated&per_page=12`, evitando rate-limit de 60 req/h por IP no navegador. |
+
+### Rotas Administrativas (`Authorization: Bearer <ADMIN_SECRET>` ou `X-Admin-Secret`)
+
+| Método e Rota | Descrição |
+| --- | --- |
+| `GET /api/admin/capabilities` | Valida o token admin e informa se `APIFY_API_TOKEN` está ativo e quais plataformas estão habilitadas. |
+| `POST /api/admin/parse-link` | Detecta plataforma/condição, canonicaliza URL, tenta extrair metadados OG/JSON-LD e recorre à Apify quando `use_apify: true` ou preço ausente. |
+| `POST /api/admin/apify/search` | Busca anúncios em lote via Apify (`OLX`, `Mercado Livre`, `Amazon`, `Shopee`), com filtros de condição, UF e ordenação. |
+| `POST /api/admin/maintenance/canonicalize` | Higieniza registros existentes no D1: limpa URLs com tracking, remove textos placeholder legados e aplica `formatSmartTitle` em títulos em caixa baixa. |
+| `GET/POST /api/admin/products` | Lista todos os produtos (incluindo inativos) ou cria produto + ofertas + snapshots iniciais em transação `DB.batch`. |
+| `PATCH/DELETE /api/admin/products/:id` | Atualiza metadados/status/veredito ou remove produto em cascata (`ON DELETE CASCADE`). |
+| `POST /api/admin/products/:id/offers` | Adiciona oferta de outra plataforma ao produto e registra snapshot inicial. |
+| `POST /api/admin/products/:id/refresh-apify` | Reconsulta ofertas ativas do produto via Apify, registra novos snapshots quando o preço varia e preenche `image_url` ausente. |
+| `PATCH/DELETE /api/admin/offers/:id` | Edita oferta (gravando snapshot automático quando o preço muda) ou exclui oferta. |
+| `POST /api/admin/products/:id/snapshots` / `DELETE /api/admin/snapshots/:id` | Registra ou remove cotações históricas manuais por período (`YYYY-MM-DD`). |
+
+### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql`)
+
+- **`curated_products`**: `id`, `name`, `category`, `condition_scope` (`used|new|refurbished|mixed`), `status` (`pesquisando|promocao|comprado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_public`, `created_at`, `updated_at`.
+- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
+- **`price_snapshots`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `platform`, `condition`, `price`, `recorded_at`, `note`, `created_at`.
+
+### Apify Store Actors (`worker/apify-client.ts`)
+
+| Plataforma | Actor ID |
+| --- | --- |
+| Mercado Livre | `sourabhbgp~mercadolibre-scraper` |
+| OLX | `webdata_labs~olx-brazil-scraper` |
+| Amazon | `alfalfa~amazon-product-scraper` |
+| Shopee | `lergassy~shopee-scraper` |
+
+---
+
+## 5. Sistema de Temas, Estado e Persistência
 
 ### Temas (`document.documentElement.dataset.theme`)
-- **`liquid` (padrão)**: dark mode com glassmorphism (`--lq-*`), ativa `.liquid-stage`, `.liquid-grain` e `.hero-liquid-stage`.
-- **`editorial`**: layout suíço/brutalista com `border-radius: 0` global (`*, *::before, *::after`), alternância de superfícies sólidas (`sodium`, `paper`, `ink`).
+- **`liquid` (padrão)**: dark glassmorphism (`--lq-*`) com backdrops WebP e `fetchpriority="high"` na imagem do hero.
+- **`editorial`**: layout suíço/brutalista com `border-radius: 0` e superfícies sólidas (`sodium`, `paper`, `ink`).
+- Regras do tema `liquid` usam prefixo `html[data-theme="liquid"]` e devem permanecer **abaixo** do CSS editorial.
 
-> **Manutenção de CSS**: regras do tema `liquid` dependem de especificidade com prefixo `html[data-theme="liquid"]` e devem permanecer **abaixo** das regras base do tema editorial no bloco `<style>`.
+### Armazenamento no Navegador
 
-### Superfícies Reativas (`data-surface`)
-As seções definem `data-surface="sodium" | "paper" | "ink"`. Em `setupObservers()`, o listener de `scroll` (`syncScroll`) inspeciona `getBoundingClientRect()` das seções e propaga o `data-surface` ativo para `#site-header` e `#top-btn`, além de sincronizar `aria-current="location"` nos links de navegação.
-
-### Controle de Movimento
-- Controlado por `state.motionOn`, refletido na classe `html.motion-on` e respeitando `prefers-reduced-motion: reduce` na inicialização (quando não há preferência salva).
-- Mudanças disparam os eventos customizados no `window`:
-  - `hub:motionchange` (`detail: { on: boolean }`)
-  - `hub:themechange` (`detail: { theme: "liquid" | "editorial" }`)
-
----
-
-## 5. Estado, Persistência e Schema de `localStorage`
-
-Todo estado em memória reside no objeto `state` dentro da IIFE `APP`. Leituras e escritas usam `storageGet(key, fallback)` e `storageSet(key, val)` (com `JSON.parse`/`JSON.stringify` protegidos por `try/catch`).
-
-### Chaves Persistidas (`KEYS`)
-
-| Chave | Tipo / Schema | Padrão / Fallback |
+| Storage / Chave | Conteúdo | Observação |
 | --- | --- | --- |
-| `tsc.theme.v1` | `"liquid" \| "editorial"` | `"liquid"` |
-| `tsc.lang.v1` | `"pt-BR" \| "en-US"` | `"pt-BR"` |
-| `tsc.motion.v1` | `boolean` | `!prefersReduce` |
-| `tsc.github.v1` | `{ handle: string }` | `{ handle: "cost-12" }` (migra legado `"thiagosilvacosta"`) |
-| `tsc.agenda.v1` | `Array<{ id, title, date, time, category, done }>` | `defaultAgendaItems()` (datas relativas via `isoDateOffset`) |
-| `tsc.notes.v1` | `Array<{ id, title, tag, pinned, updatedAt, body }>` | `DATA.defaultNotes` |
-| `tsc.deals.v1` | `Array<{ id, name, category, price, status, specs, pros, cons, verdict, url }>` | `DATA.defaultDeals` |
+| `localStorage["tsc.theme.v1"]` | `"liquid" \| "editorial"` | Lido no pre-paint script (evita FOUC). |
+| `localStorage["tsc.lang.v1"]` | `"pt-BR" \| "en-US"` | Idioma da interface. |
+| `localStorage["tsc.motion.v1"]` | `boolean` | Respeita `prefers-reduced-motion` por padrão. |
+| `localStorage["tsc.github.v1"]` | `{ handle: string }` | Padrão `"cost-12"`. |
+| `localStorage["tsc.agenda.v1"]` | `Array<AgendaItem>` | Agenda pessoal local. |
+| `localStorage["tsc.notes.v1"]` | `Array<NoteItem>` | Persistência com **debounce de 300 ms** + flush imediato em `blur`, `beforeunload`, `pagehide` e `state.cleanups`. |
+| `localStorage["tsc.deals.v2"]` | `Array<DealItem>` | Cache/fallback offline quando `/api/deals` não está disponível. Em produção, a fonte de verdade é o D1. |
+| `sessionStorage["tsc.deals.admin_secret"]` | `string` | Token `ADMIN_SECRET` mantido apenas durante a sessão da aba (nunca salvo em `localStorage`). |
 
-### Diretriz de Evolução de Schema
-Ao alterar campos obrigatórios de `agenda`, `notes` ou `deals`, faça uma das opções:
-1. Adicionar rotina de normalização/migração na inicialização de `state` (seguindo o padrão usado em `state.github`); ou
-2. Incrementar a versão da chave em `KEYS` (ex.: `.v2`) se a quebra de compatibilidade for intencional.
-
----
-
-## 6. Ciclo de Renderização, Memória e Animações
-
-### Re-renderização e Prevenção de Memory Leaks (`state.cleanups`)
-A troca de idioma (`toggleLanguage()`) invoca `renderAll()`, que substitui integralmente o `innerHTML` de `#main` e `#site-footer`. Antes da reconstrução, `renderAll()` drena o array `state.cleanups`.
-
-**Regra obrigatória de manutenção**: todo listener anexado a `window`/`document`, `IntersectionObserver`, `ResizeObserver`, `setInterval` ou `setTimeout` criado dentro de qualquer função `init*Section()` ou `setupObservers()` **deve** registrar sua rotina de teardown em `state.cleanups.push(() => ...)`.
-
-### Loop de Animação Compartilhado (`motion`)
-- Gerencia um único `requestAnimationFrame` para múltiplos assinantes (`motion.add(fn)` / `motion.remove(fn)`).
-- Pausa automaticamente quando `document.visibilityState === "hidden"` e retoma ao voltar à aba.
-- Exceções lançadas por um callback removem apenas o assinante com falha do `Set`.
-
-### Subsistema de Canvas e Bitmap
-- **Glifos (`layoutGlyphLines`, `svgBitmapText`)**: grade de 9 linhas de altura; no modo padrão mescla células adjacentes horizontalmente para reduzir nós `<rect>`. Com `perCell: true` (usado no logo do header), emite um `<rect>` por célula com `data-gx`/`data-gy` para animação jitter no `mouseenter`.
-- **`#hero-canvas` (`initHeroCanvas`)**: morph de partículas com easing `cubicBezier`, repulsão por ponteiro, ciclo automático (`3600 + morphDuration` ms), pausado fora da viewport via `IntersectionObserver` e redimensionado via `ResizeObserver` com DPR limitado a `2`.
-- **`#wipe-canvas` (`playWipe`)**: transição diagonal em 2 etapas (220 ms entrada + callback `onFull` + 220 ms saída). Ignorada quando `state.motionOn === false`.
-- **`#trail-canvas` (`initTrail`)**: ativo apenas em `(pointer: fine)`, fila circular de no máximo 12 células com TTL de 380 ms. No tema `editorial`, suprime o rastro sobre superfícies `data-surface="ink"`.
+### Ciclo de Renderização e Memória (`state.cleanups`)
+`toggleLanguage()` chama `renderAll()`, que substitui `#main` e `#site-footer` após drenar `state.cleanups`. Todo listener global (`window`/`document`), observer ou timer criado nas funções `init*Section()` ou `setupObservers()` **deve** registrar seu teardown em `state.cleanups.push(...)`.
 
 ---
 
-## 7. Integrações Externas e Segurança
+## 6. Segurança e Sanitização
 
-### GitHub REST API (`syncGitHubProfile`)
-- **Endpoints**:
-  - `GET https://api.github.com/users/{handle}`
-  - `GET https://api.github.com/users/{handle}/repos?sort=updated&per_page=12`
-- **Execução**: disparada automaticamente uma vez no `APP.init()` (`persist: false`) e sob demanda no formulário do hub (`persist: true`).
-- **Fallback**: em caso de erro de rede, HTTP != 2xx ou rate-limit da API pública (60 req/h por IP sem token), limpa `liveProfile`/`liveRepos` e exibe `DATA.githubBaseline`.
-
-### Sanitização de DOM e URLs
-- Toda renderização dinâmica usa template literals atribuídos a `innerHTML`.
-- **Regra obrigatória**: qualquer string proveniente de estado editável, formulários ou resposta da API do GitHub deve passar por `esc()` antes de ser interpolada no HTML.
-- Links de ofertas passam por `safeUrl()`, que prefixa `https://` quando a URL não inicia com `http://` ou `https://`.
-- Busca textual usa `normText()` (`normalize("NFD")` + remoção de `\p{Diacritic}` + `toLowerCase()`).
+- **HTTP Security Headers** (`worker/security.ts`): todas as respostas da API e assets estáticos recebem `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` e `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- **CORS restrito**: `ALLOWED_ORIGIN` aceita múltiplas origens separadas por vírgula e responde sempre com uma única origem válida + `Vary: Origin`.
+- **Autenticação Admin**: validação de `ADMIN_SECRET` via digest SHA-256 + `crypto.subtle.timingSafeEqual` (sem suporte a segredo via query string).
+- **Proteção SSRF (`worker/link-parser.ts`)**: `parsePublicLinkMetadata` permite apenas `http:`/`https:`, bloqueia IPs privados/loopback/link-local e limita o corpo HTML lido a 256 KB.
+- **Sanitização no cliente (`index.html`)**:
+  - todo texto interpolado em `innerHTML` deve passar por `esc()`;
+  - toda URL externa/miniatura passa por `safeUrl()`, que valida com `new URL()` e rejeita esquemas não `http:`/`https:` (`javascript:`, `data:`, `vbscript:`).
 
 ---
 
-## 8. Procedimentos Comuns de Manutenção
+## 7. Procedimentos Comuns de Manutenção
 
-### Adicionar ou editar projetos
-1. Edite o array `DATA.projects` em `index.html`.
-2. Mantenha `category` dentro do conjunto suportado: `"web" | "cloud" | "desktop" | "linux"` (mapeado em `CAT_COLORS`, `weaves` em `initProjectsSection` e `I18N[lang].projects.categories`).
-3. Preencha obrigatoriamente `summaryPt`, `summaryEn`, `highlightsPt` e `highlightsEn` para manter paridade entre `pt-BR` e `en-US`.
+### Higienizar registros legados no Cloudflare D1
+1. No site em produção, abra **Achados → Admin**, informe `ADMIN_SECRET` e clique em **Desbloquear Admin**.
+2. Clique em **Higienizar D1** (`POST /api/admin/maintenance/canonicalize`) para normalizar URLs com parâmetros de tracking, remover textos placeholder e corrigir capitalização de títulos importados de slugs.
 
-### Atualizar textos e traduções (i18n)
-1. Edite ambos os objetos `I18N["pt-BR"]` e `I18N["en-US"]` mantendo exatamente a mesma árvore de chaves e assinaturas de funções (`countLabel`, `syncedOk`, `stats`, `autosavedAt`).
-2. Atenção: chaves de categoria da agenda (`"Código"`) e tags de notas (`DATA.noteTags`) funcionam como identificadores internos em mapas de cor (`AGENDA_CAT_COLORS`, `tagColor`) e em itens já salvos no `localStorage`. Evite renomear a chave interna sem migração; altere apenas o label traduzido quando aplicável.
+### Aplicar nova migration no D1
+1. Crie `migrations/0002_<descricao>.sql`.
+2. Teste localmente com `npm run db:migrate:local` e valide no Worker (`npm run worker:dev`).
+3. Em produção, aplique via `npm run db:migrate:remote` (ou `cf d1 query` / `cf d1 migrations list`).
 
-### Alterar o wordmark ou textos do `#hero-canvas`
-1. `DATA.wordmark` e `I18N[lang].hero.cycle` são renderizados usando `DATA.glyphs` / `DATA.glyphsBold`.
-2. Verifique se **todos os caracteres** existem no mapa correspondente (`glyphsBold` contém apenas um subconjunto de caracteres; caracteres ausentes caem em `glyphs` ou em espaço `" "`, e caracteres acentuados não são suportados).
-3. Respeite o limite de colunas da grade em `getTargetLayout`: `totalCols = 47` (desktop) e `totalCols = 25` (mobile).
+### Substituir backdrops do tema `liquid`
+1. Comprima as imagens em WebP (`cwebp -q 82 origem.jpg -o src/assets/images/destino.webp`).
+2. Atualize os caminhos em `.liquid-backdrop-img` (CSS) e `.hero-liquid-img` (`renderAll()`).
+3. Rode `npm run build` e confirme presença em `dist/assets/` e `dist/src/assets/images/`.
 
-### Adicionar ou substituir imagens de backdrop
-1. Coloque os arquivos em `src/assets/images/`.
-2. Atualize os caminhos em `.liquid-backdrop-img` (CSS) e/ou `.hero-liquid-img` (HTML gerado em `renderAll()`).
-3. Execute `npm run build` e confirme que `aisSyncStaticAndImportmapPlugin` copiou os novos arquivos para `dist/src/assets/images/`.
+### Adicionar projetos ou atualizar i18n
+- Projetos vivem em `DATA.projects` (`category`: `"web" | "cloud" | "desktop" | "linux"`) com campos `summaryPt/En` e `highlightsPt/En`.
+- Traduções em `I18N["pt-BR"]` e `I18N["en-US"]` devem manter a mesma estrutura de chaves e assinaturas de funções.
 
 ---
 
-## 9. Pontos de Atenção e Dívidas Técnicas Conhecidas
+## 8. Backlog Técnico (GitHub Issues) e Limitações Conhecidas
 
-- **Cobertura parcial do `lint`**: `npm run lint` (`tsc --noEmit`) verifica apenas `vite.config.ts` (`tsconfig.json` não inclui nem valida o JavaScript inline de `index.html`). Mudanças no JS devem ser validadas manualmente em `npm run dev` / `npm run preview` e console do navegador.
-- **Dependência e metadados legados**: `package.json` mantém `"name": "pixel-tech-conference"` e declara `@google/genai` em `dependencies` (e `metadata.json` declara `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`), embora o runtime atual não importe nem utilize o SDK do Gemini.
-- **Arquivo CSS órfão**: `index.css` na raiz está vazio e não é carregado; pode ser removido ou utilizado caso haja futura refatoração para extrair `<style>` do `index.html`.
-- **Auto-save sem debounce nas notas**: os inputs inline em `renderNotes()` executam `JSON.stringify` + `localStorage.setItem` a cada evento `input`. Caso o volume de notas cresça, recomenda-se aplicar debounce na persistência.
-- **Ausência de `.gitignore`**: o repositório não possui `.gitignore` configurado; tome cuidado para não commitar `node_modules/` ou artefatos indesejados de `dist/`.
-- **Duplicação de `favicon.ico`**: o mesmo arquivo PNG 512×512 (~218 KB) existe na raiz, em `public/favicon.ico` e em `dist/favicon.ico`. Caso o ícone seja atualizado, substitua todas as cópias (ou centralize em `public/` e ajuste a cópia em `vite.config.ts`).
-- **Fontes externas sem fallback self-hosted**: `Inter Tight` e `JetBrains Mono` dependem de `fonts.googleapis.com`; em ambientes offline há fallback automático para fontes de sistema (`Helvetica Neue`, `system-ui`, `ui-monospace`).
+O acompanhamento evolutivo do projeto é gerido via **GitHub Issues** (`cost-12/mycost`, Milestone `v1.1 — Evolução Curadoria & Hub`):
+
+- **Cobertura de `npm run lint`**: valida TypeScript de `vite.config.ts` e `worker/*.ts`, mas o JavaScript inline de `index.html` não é checado pelo `tsc` (validar via build + parser de scripts/browser).
+- **Re-checagem agendada (Issue `#2`)**: adicionar Cron Trigger no `wrangler.jsonc` para atualizar preços via Apify periodicamente e disparar alertas via Webhook (Discord/Telegram).
+- **Comparação lado a lado e exportação JSON (Issue `#3`)**: permitir selecionar 2–3 produtos da vitrine para tabela comparativa direta e exportar snapshot da curadoria.
+- **Paridade i18n no painel Admin**: algumas mensagens operacionais do modo Admin/Apify na seção `#achados` ainda estão fixas em `pt-BR`.
+- **Fontes externas**: `Inter Tight` e `JetBrains Mono` dependem de `fonts.googleapis.com` (com fallback automático para fontes de sistema offline).
