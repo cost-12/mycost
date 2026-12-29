@@ -10,7 +10,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "prelint": "[ -d node_modules/.bin ] || bun install || npm install",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy",
+    "worker:types": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply mycost-deals-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply mycost-deals-db --remote"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

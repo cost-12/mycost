@@ -1681,6 +1681,202 @@ html:not(.motion-on) .btn-primary:hover::before {
   gap: var(--s2);
 }
 
+.deal-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.deal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.deal-chip-used {
+  background-color: var(--amber);
+  color: var(--ink);
+}
+
+.deal-chip-new {
+  background-color: var(--blue);
+  color: var(--paper);
+}
+
+.deal-chip-refurb {
+  background-color: var(--lavender);
+  color: var(--ink);
+}
+
+.deal-chip-save {
+  background-color: var(--mint);
+  color: var(--ink);
+}
+
+.deal-chip-target {
+  background-color: var(--pink);
+  color: var(--ink);
+}
+
+.deal-price-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+
+.deal-offers-box {
+  margin-top: 12px;
+  border-top: 1px solid rgba(10, 10, 10, 0.16);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deal-offer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(10, 10, 10, 0.22);
+  background-color: #F7F7F7;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.deal-offer-row:hover {
+  border-color: var(--ink);
+  background-color: #EFEFEF;
+}
+
+.deal-offer-row.is-best {
+  border-color: var(--ink);
+  border-left: 3px solid var(--mint);
+  background-color: #F2FBF7;
+}
+
+.deal-offer-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.deal-offer-plat {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.deal-offer-sub {
+  color: var(--muted);
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deal-offer-price {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.deal-spark-box {
+  margin-top: 12px;
+  padding: 9px 10px;
+  border: 1px solid rgba(10, 10, 10, 0.22);
+  background-color: #FAFAFA;
+}
+
+.deal-spark-head,
+.deal-spark-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.deal-spark-svg {
+  display: block;
+  width: 100%;
+  height: 54px;
+  margin-block: 6px;
+  overflow: visible;
+}
+
+.deal-link-builder {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px dashed var(--ink);
+  background-color: #F7F7F7;
+}
+
+.deal-draft-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deal-draft-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(10, 10, 10, 0.24);
+  background-color: var(--paper);
+}
+
+.deal-modal-section {
+  padding-top: 12px;
+  border-top: 1px solid rgba(10, 10, 10, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deal-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.deal-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(10, 10, 10, 0.18);
+  background-color: #F7F7F7;
+}
+
+.deal-inline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
 /* Feedback banner */
 .inline-msg {
   padding: 8px 12px;
@@ -1706,8 +1902,10 @@ dialog.raster-dialog {
   color: var(--ink);
   border: 2px solid var(--ink);
   padding: var(--s5);
-  max-width: 600px;
-  width: calc(100% - 32px);
+  max-width: 760px;
+  width: calc(100% - 24px);
+  max-height: 88vh;
+  overflow-y: auto;
 }
 
 dialog.raster-dialog::backdrop {
@@ -2726,6 +2924,80 @@ html[data-theme="liquid"] .deal-price {
   color: #5CEFFF;
 }
 
+html[data-theme="liquid"] .deal-chip {
+  border-radius: 6px;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--lq-fg);
+}
+
+html[data-theme="liquid"] .deal-chip-used {
+  border-color: rgba(245, 183, 0, 0.48);
+  background: rgba(245, 183, 0, 0.16);
+  color: #FFE082;
+}
+
+html[data-theme="liquid"] .deal-chip-new {
+  border-color: rgba(0, 240, 255, 0.45);
+  background: rgba(0, 240, 255, 0.14);
+  color: #8CF6FF;
+}
+
+html[data-theme="liquid"] .deal-chip-refurb {
+  border-color: rgba(169, 139, 247, 0.5);
+  background: rgba(169, 139, 247, 0.18);
+  color: #DDD6FE;
+}
+
+html[data-theme="liquid"] .deal-chip-save {
+  border-color: rgba(16, 185, 129, 0.52);
+  background: rgba(16, 185, 129, 0.18);
+  color: #A7F3D0;
+}
+
+html[data-theme="liquid"] .deal-chip-target {
+  border-color: rgba(217, 70, 239, 0.52);
+  background: rgba(217, 70, 239, 0.18);
+  color: #F5D0FE;
+}
+
+html[data-theme="liquid"] .deal-offers-box,
+html[data-theme="liquid"] .deal-modal-section {
+  border-top-color: rgba(255, 255, 255, 0.10);
+}
+
+html[data-theme="liquid"] .deal-offer-row,
+html[data-theme="liquid"] .deal-history-row,
+html[data-theme="liquid"] .deal-draft-item {
+  border-radius: var(--r-sm);
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(7, 9, 18, 0.56);
+  color: var(--lq-fg);
+}
+
+html[data-theme="liquid"] .deal-offer-row:hover {
+  border-color: rgba(0, 240, 255, 0.42);
+  background: rgba(16, 22, 42, 0.78);
+}
+
+html[data-theme="liquid"] .deal-offer-row.is-best {
+  border-color: rgba(16, 185, 129, 0.45);
+  border-left: 3px solid #10B981;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(7, 9, 18, 0.65));
+}
+
+html[data-theme="liquid"] .deal-offer-price {
+  color: #5CEFFF;
+}
+
+html[data-theme="liquid"] .deal-spark-box,
+html[data-theme="liquid"] .deal-link-builder {
+  border-radius: var(--r-md);
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(7, 9, 18, 0.60);
+  color: var(--lq-fg);
+}
+
 /* Feedback, Empty States & Native Glass Dialog */
 html[data-theme="liquid"] .inline-msg {
   border-radius: var(--r-sm);
@@ -3037,44 +3309,71 @@ const I18N = {
       resetBtn: "Restaurar notas iniciais"
     },
     deals: {
-      kicker: "05. Achados & Recomendações",
-      heading: "Vitrine de promoções, pesquisas técnicas e compras custo-benefício.",
+      kicker: "05. Achados, Usados & Comparador",
+      heading: "Curadoria multi-plataforma de tecnologia e usados com histórico de preços por período.",
       allCats: "Todas categorias",
+      allConds: "Novo + Usado",
       allStatus: "Todos status",
-      addToggle: "+ Adicionar produto",
-      hideForm: "Fechar formulário",
-      searchPlaceholder: "Buscar produto ou especificação...",
-      formTitle: "Adicionar item à vitrine",
-      nameLabel: "Nome do produto",
-      namePlaceholder: "Ex.: Mousepad Speed 900x400",
+      addToggle: "+ Colar link / Novo produto",
+      hideForm: "Fechar curadoria",
+      searchPlaceholder: "Buscar console, laptop, celular, PC ou loja...",
+      formTitle: "Adicionar produto e comparar links entre plataformas",
+      nameLabel: "Produto (modelo exato)",
+      namePlaceholder: "Ex.: Nintendo Switch OLED 64GB ou ThinkPad T14 Gen 2",
       catLabel: "Categoria",
-      priceLabel: "Faixa de preço / Preço pago",
-      pricePlaceholder: "Ex.: ~R$ 599",
+      targetLabel: "Preço-alvo justo (R$)",
+      targetPlaceholder: "Ex.: 1500",
       statusLabel: "Status",
       specsLabel: "Especificações rápidas",
-      specsPlaceholder: "Ex.: 24\" IPS, 144 Hz, saída P2",
+      specsPlaceholder: "Ex.: 16GB RAM · SSD 512GB · Ryzen 5 · Usado bom estado",
       prosLabel: "Prós",
       consLabel: "Contras",
       verdictLabel: "Veredito rápido",
-      urlLabel: "Link da oferta ou análise (opcional)",
-      submitBtn: "Salvar na vitrine",
+      linkBuilderTitle: "Colar links para comparação entre plataformas (OLX, Mercado Livre, Amazon, KaBuM!, Enjoei...)",
+      linkUrlLabel: "Link do anúncio",
+      linkUrlPlaceholder: "Cole a URL da OLX, Mercado Livre, Amazon, KaBuM!, Pichau, Enjoei...",
+      linkPlatformLabel: "Plataforma (auto)",
+      linkCondLabel: "Condição",
+      linkPriceLabel: "Preço (R$)",
+      linkDateLabel: "Data / Período",
+      linkNoteLabel: "Obs. / Localização",
+      linkNotePlaceholder: "Ex.: OLX Pay · c/ caixa · SP",
+      addLinkBtn: "+ Incluir link na lista",
+      submitBtn: "Gerar card comparativo",
       prosPrefix: "Prós:",
       consPrefix: "Contras:",
       verdictPrefix: "Veredito:",
-      offerBtn: "Ver oferta ↗",
-      reviewBtn: "Análise",
+      offerBtn: "Melhor oferta ↗",
+      reviewBtn: "Comparar & Histórico",
       cycleStatusBtn: "Alterar status",
       removeBtn: "Remover",
-      resetBtn: "Restaurar itens padrão",
+      resetBtn: "Restaurar curadoria padrão",
       empty: "Nenhum produto encontrado com esses filtros.",
-      validationError: "Preencha pelo menos nome do produto e faixa de preço.",
-      countLabel: (shown, total) => `${shown} de ${total} itens`,
+      validationError: "Informe o nome do produto e adicione pelo menos um link com preço válido.",
+      linkValidationError: "Cole uma URL válida e informe o preço numérico (ex.: 1480).",
+      countLabel: (shown, total) => `${shown} de ${total} produtos`,
+      platformsCount: (n) => `${n} ${n === 1 ? "plataforma" : "plataformas"}`,
+      historyPeriods: (n) => `Histórico (${n} ${n === 1 ? "período" : "períodos"})`,
+      targetHitBadge: "No preço-alvo",
+      saveBadge: (pct) => `-${pct}% vs maior`,
+      modalOffersHead: "Comparação entre plataformas (menor → maior)",
+      modalHistoryHead: "Evolução de preço em diferentes períodos",
+      modalAddOfferHead: "+ Colar novo link de outra plataforma neste produto",
+      modalAddPeriodHead: "+ Registrar preço de outro período (passado ou atual)",
+      addOfferSubmit: "Adicionar oferta",
+      addPeriodSubmit: "Registrar período",
       statuses: {
         promocao: "Em promoção",
         pesquisando: "Pesquisando",
         comprado: "Comprado"
       },
-      categories: ["Monitor", "Periférico", "Hardware", "Console/Acessórios", "Mobile/Reposição"]
+      conditions: {
+        new: "Novo",
+        used: "Usado",
+        refurbished: "Recondicionado",
+        both: "Novo + Usado"
+      },
+      categories: ["Consoles", "Laptops", "Smartphones", "PC & Hardware", "Monitores", "Periféricos", "Mobile/Reposição"]
     },
     footer: {
       profileHead: "Perfil",
@@ -3249,44 +3548,71 @@ const I18N = {
       resetBtn: "Restore starter notes"
     },
     deals: {
-      kicker: "05. Value Picks & Deals",
-      heading: "Curated deals, technical research, and cost-benefit hardware picks.",
+      kicker: "05. Value Picks, Used Tech & Price Comparator",
+      heading: "Manual multi-platform tech & used-market curation with historical price tracking.",
       allCats: "All categories",
+      allConds: "New + Used",
       allStatus: "All statuses",
-      addToggle: "+ Add product",
-      hideForm: "Close form",
-      searchPlaceholder: "Search product or specs...",
-      formTitle: "Add item to showcase",
-      nameLabel: "Product name",
-      namePlaceholder: "e.g., Mechanical Keyboard 75%",
+      addToggle: "+ Paste link / New product",
+      hideForm: "Close curation form",
+      searchPlaceholder: "Search console, laptop, phone, PC or store...",
+      formTitle: "Add product & compare links across platforms",
+      nameLabel: "Product (exact model)",
+      namePlaceholder: "e.g., Nintendo Switch OLED 64GB or ThinkPad T14 Gen 2",
       catLabel: "Category",
-      priceLabel: "Price range / Paid",
-      pricePlaceholder: "e.g., ~R$ 599",
+      targetLabel: "Fair target price (BRL)",
+      targetPlaceholder: "e.g., 1500",
       statusLabel: "Status",
       specsLabel: "Quick specs",
-      specsPlaceholder: "e.g., 24\" IPS, 144 Hz, 3.5mm audio out",
+      specsPlaceholder: "e.g., 16GB RAM · 512GB SSD · Ryzen 5 · Used mint",
       prosLabel: "Pros",
       consLabel: "Cons",
       verdictLabel: "Quick verdict",
-      urlLabel: "Offer or review URL (optional)",
-      submitBtn: "Save to showcase",
+      linkBuilderTitle: "Paste links to compare across platforms (OLX, Mercado Livre, Amazon, KaBuM!, Enjoei...)",
+      linkUrlLabel: "Listing URL",
+      linkUrlPlaceholder: "Paste URL from OLX, Mercado Livre, Amazon, KaBuM!, Pichau, Enjoei...",
+      linkPlatformLabel: "Platform (auto)",
+      linkCondLabel: "Condition",
+      linkPriceLabel: "Price (BRL)",
+      linkDateLabel: "Date / Period",
+      linkNoteLabel: "Note / Location",
+      linkNotePlaceholder: "e.g., OLX Pay · boxed · SP",
+      addLinkBtn: "+ Add link to list",
+      submitBtn: "Create comparison card",
       prosPrefix: "Pros:",
       consPrefix: "Cons:",
       verdictPrefix: "Verdict:",
-      offerBtn: "View deal ↗",
-      reviewBtn: "Analysis",
+      offerBtn: "Best deal ↗",
+      reviewBtn: "Compare & History",
       cycleStatusBtn: "Cycle status",
       removeBtn: "Remove",
       resetBtn: "Restore default picks",
       empty: "No products match these filters.",
-      validationError: "Please enter at least a product name and price.",
-      countLabel: (shown, total) => `${shown} of ${total} items`,
+      validationError: "Enter a product name and at least one link with a valid price.",
+      linkValidationError: "Paste a valid URL and enter a numeric price (e.g., 1480).",
+      countLabel: (shown, total) => `${shown} of ${total} products`,
+      platformsCount: (n) => `${n} ${n === 1 ? "platform" : "platforms"}`,
+      historyPeriods: (n) => `History (${n} ${n === 1 ? "period" : "periods"})`,
+      targetHitBadge: "At target price",
+      saveBadge: (pct) => `-${pct}% vs highest`,
+      modalOffersHead: "Cross-platform comparison (lowest → highest)",
+      modalHistoryHead: "Price evolution across time periods",
+      modalAddOfferHead: "+ Paste another platform link for this product",
+      modalAddPeriodHead: "+ Record price for another period (past or current)",
+      addOfferSubmit: "Add offer",
+      addPeriodSubmit: "Log period",
       statuses: {
         promocao: "On sale",
         pesquisando: "Researching",
         comprado: "Purchased"
       },
-      categories: ["Monitor", "Periférico", "Hardware", "Console/Acessórios", "Mobile/Reposição"]
+      conditions: {
+        new: "New",
+        used: "Used",
+        refurbished: "Refurbished",
+        both: "New + Used"
+      },
+      categories: ["Consoles", "Laptops", "Smartphones", "PC & Hardware", "Monitores", "Periféricos", "Mobile/Reposição"]
     },
     footer: {
       profileHead: "Profile",
@@ -3574,64 +3900,142 @@ const DATA = {
   ],
   defaultDeals: [
     {
-      id: "d-lg-24g411a",
-      name: "LG UltraGear 24G411A-B",
-      category: "Monitor",
-      price: "~R$ 600",
+      id: "d-switch-oled",
+      name: "Nintendo Switch OLED 64GB",
+      category: "Consoles",
+      conditionScope: "both",
+      status: "promocao",
+      targetPrice: 1550,
+      specs: "Tela 7\" OLED · 64GB · Dock LAN · Novo vs. Usado",
+      pros: "Usado completo na OLX chega a ficar 30% abaixo do novo lacrado; excelente revenda.",
+      cons: "Checar drift nos Joy-Cons, banimento online e integridade da tela OLED em usados.",
+      verdict: "Abaixo de R$ 1.550 usado com caixa e OLX Pay vale muito mais a pena que comprar lacrado.",
+      offers: [
+        { id: "o-sw-1", platform: "OLX", url: "https://www.olx.com.br/brasil?q=nintendo+switch+oled", condition: "used", price: 1480, label: "Usado c/ caixa · OLX Pay", recordedAt: "2026-12-28" },
+        { id: "o-sw-2", platform: "Mercado Livre", url: "https://lista.mercadolivre.com.br/nintendo-switch-oled-usado", condition: "used", price: 1690, label: "Usado · Frete grátis", recordedAt: "2026-12-28" },
+        { id: "o-sw-3", platform: "Amazon", url: "https://www.amazon.com.br/s?k=Nintendo+Switch+OLED", condition: "new", price: 2149, label: "Novo lacrado · Prime", recordedAt: "2026-12-28" }
+      ],
+      history: [
+        { id: "h-sw-1", date: "2026-03-15", platform: "OLX", condition: "used", price: 1750, note: "Média usados Q1/26" },
+        { id: "h-sw-2", date: "2026-07-10", platform: "Mercado Livre", condition: "used", price: 1650, note: "Queda pós-anúncio nova geração" },
+        { id: "h-sw-3", date: "2026-11-27", platform: "Amazon", condition: "new", price: 1899, note: "Black Friday (novo)" },
+        { id: "h-sw-4", date: "2026-12-28", platform: "OLX", condition: "used", price: 1480, note: "Anúncio c/ OLX Pay" }
+      ]
+    },
+    {
+      id: "d-thinkpad-t14",
+      name: "Lenovo ThinkPad T14 Gen 2 (Ryzen 5 · 16GB)",
+      category: "Laptops",
+      conditionScope: "used",
       status: "pesquisando",
+      targetPrice: 2300,
+      specs: "14\" FHD IPS · Ryzen 5 Pro 5650U · 16GB RAM · SSD 512GB · Linux-ready",
+      pros: "Construção corporativa durável, excelente teclado e compatibilidade impecável com Debian/Arch/Fedora.",
+      cons: "Conferir ciclos da bateria, tela IPS (evitar painel TN 768p) e BIOS desbloqueada.",
+      verdict: "Melhor laptop usado para dev Full-Stack na faixa de R$ 2.100–2.400 quando aparece corporativo revisado.",
+      offers: [
+        { id: "o-tp-1", platform: "OLX", url: "https://www.olx.com.br/brasil?q=thinkpad+t14+gen+2+ryzen", condition: "used", price: 2350, label: "Usado corporativo · SP", recordedAt: "2026-12-28" },
+        { id: "o-tp-2", platform: "Mercado Livre", url: "https://lista.mercadolivre.com.br/thinkpad-t14-gen-2", condition: "used", price: 2690, label: "Usado c/ garantia 90d", recordedAt: "2026-12-28" },
+        { id: "o-tp-3", platform: "Enjoei", url: "https://www.enjoei.com.br/s?q=thinkpad+t14", condition: "used", price: 2850, label: "Usado c/ carregador USB-C", recordedAt: "2026-12-27" }
+      ],
+      history: [
+        { id: "h-tp-1", date: "2026-02-20", platform: "Mercado Livre", condition: "used", price: 2950, note: "Lote corporativo início do ano" },
+        { id: "h-tp-2", date: "2026-06-14", platform: "OLX", condition: "used", price: 2650, note: "Média OLX metade do ano" },
+        { id: "h-tp-3", date: "2026-10-05", platform: "OLX", condition: "used", price: 2490, note: "Queda gradual usados" },
+        { id: "h-tp-4", date: "2026-12-28", platform: "OLX", condition: "used", price: 2350, note: "Menor registro recente" }
+      ]
+    },
+    {
+      id: "d-iphone-13-128",
+      name: "iPhone 13 128GB (Usado / Recondicionado)",
+      category: "Smartphones",
+      conditionScope: "used",
+      status: "pesquisando",
+      targetPrice: 2200,
+      specs: "6.1\" OLED · A15 Bionic · 128GB · Saúde bateria ≥88%",
+      pros: "Excelente desempenho diário, câmeras consistentes e boa disponibilidade no mercado de usados.",
+      cons: "Validar Face ID, tela original (True Tone ativo) e saúde de bateria acima de 85%.",
+      verdict: "Na OLX direta aparece até R$ 350 abaixo de lojas de recondicionados; Trocafone compensa pela garantia.",
+      offers: [
+        { id: "o-ip-1", platform: "OLX", url: "https://www.olx.com.br/brasil?q=iphone+13+128gb", condition: "used", price: 2250, label: "Usado · Bateria 89% · OLX Pay", recordedAt: "2026-12-28" },
+        { id: "o-ip-2", platform: "Mercado Livre", url: "https://lista.mercadolivre.com.br/iphone-13-128gb-usado", condition: "used", price: 2490, label: "Usado · Parcelado", recordedAt: "2026-12-28" },
+        { id: "o-ip-3", platform: "Trocafone", url: "https://www.trocafone.com.br/iphone-13", condition: "refurbished", price: 2599, label: "Recondicionado · Garantia 90d", recordedAt: "2026-12-28" }
+      ],
+      history: [
+        { id: "h-ip-1", date: "2026-01-18", platform: "Trocafone", condition: "refurbished", price: 2999, note: "Referência Jan/26" },
+        { id: "h-ip-2", date: "2026-05-22", platform: "OLX", condition: "used", price: 2600, note: "Média usados Mai/26" },
+        { id: "h-ip-3", date: "2026-09-30", platform: "OLX", condition: "used", price: 2390, note: "Queda pós-lançamento anual" },
+        { id: "h-ip-4", date: "2026-12-28", platform: "OLX", condition: "used", price: 2250, note: "Menor preço registrado" }
+      ]
+    },
+    {
+      id: "d-rx-6600",
+      name: "AMD Radeon RX 6600 8GB (PC / Linux)",
+      category: "PC & Hardware",
+      conditionScope: "both",
+      status: "promocao",
+      targetPrice: 1050,
+      specs: "8GB GDDR6 · 132W TDP · Driver Mesa/AMDGPU nativo no Linux",
+      pros: "Excelente eficiência energética, suporte nativo top no Linux e roda 1080p folgado.",
+      cons: "Em usadas, pedir vídeo de teste FurMark/temperaturas e conferir selo de garantia.",
+      verdict: "Usada abaixo de R$ 1.000 na OLX é o melhor custo-benefício 1080p; nova só compensa abaixo de R$ 1.250.",
+      offers: [
+        { id: "o-rx-1", platform: "OLX", url: "https://www.olx.com.br/brasil?q=rx+6600+8gb", condition: "used", price: 980, label: "Usada c/ nota · OLX Pay", recordedAt: "2026-12-28" },
+        { id: "o-rx-2", platform: "KaBuM!", url: "https://www.kabum.com.br/busca/rx-6600", condition: "new", price: 1349, label: "Nova · PIX", recordedAt: "2026-12-28" },
+        { id: "o-rx-3", platform: "Pichau", url: "https://www.pichau.com.br/search?q=rx+6600", condition: "new", price: 1389, label: "Nova · Estoque nacional", recordedAt: "2026-12-28" }
+      ],
+      history: [
+        { id: "h-rx-1", date: "2026-02-10", platform: "KaBuM!", condition: "new", price: 1499, note: "Preço padrão nova" },
+        { id: "h-rx-2", date: "2026-06-18", platform: "OLX", condition: "used", price: 1120, note: "Média usadas Jun/26" },
+        { id: "h-rx-3", date: "2026-11-28", platform: "KaBuM!", condition: "new", price: 1229, note: "Promoção Black Friday" },
+        { id: "h-rx-4", date: "2026-12-28", platform: "OLX", condition: "used", price: 980, note: "Abaixo do preço-alvo" }
+      ]
+    },
+    {
+      id: "d-lg-24g411a",
+      name: "LG UltraGear 24G411A-B 24\" 144Hz",
+      category: "Monitores",
+      conditionScope: "new",
+      status: "promocao",
+      targetPrice: 600,
       specs: "24\" FHD · 144 Hz OC · 99% sRGB · Saída P2",
-      pros: "Cobertura 99% sRGB, saída de áudio P2 dedicada e ótima calibragem base da linha UltraGear.",
+      pros: "Cobertura 99% sRGB, saída de áudio P2 dedicada e ótima calibragem base.",
       cons: "144 Hz via overclock (OC) em vez de taxa nativa de fábrica.",
-      verdict: "Excelente equilíbrio entre fidelidade de cores para front-end e fluidez na faixa dos R$ 600.",
-      url: "https://www.google.com/search?q=LG+UltraGear+24G411A-B+pre%C3%A7o"
+      verdict: "Excelente equilíbrio entre fidelidade de cores para front-end e fluidez abaixo dos R$ 600.",
+      offers: [
+        { id: "o-lg-1", platform: "Amazon", url: "https://www.amazon.com.br/s?k=LG+UltraGear+24G411A-B", condition: "new", price: 589, label: "Novo · Frete grátis", recordedAt: "2026-12-28" },
+        { id: "o-lg-2", platform: "KaBuM!", url: "https://www.kabum.com.br/busca/24G411A", condition: "new", price: 619, label: "Novo · PIX", recordedAt: "2026-12-28" },
+        { id: "o-lg-3", platform: "Mercado Livre", url: "https://lista.mercadolivre.com.br/lg-ultragear-24g411a", condition: "new", price: 649, label: "Novo · Full", recordedAt: "2026-12-28" }
+      ],
+      history: [
+        { id: "h-lg-1", date: "2026-04-12", platform: "KaBuM!", condition: "new", price: 729, note: "Preço cheio Abr/26" },
+        { id: "h-lg-2", date: "2026-08-20", platform: "Mercado Livre", condition: "new", price: 659, note: "Cupom tecnologia" },
+        { id: "h-lg-3", date: "2026-11-27", platform: "Amazon", condition: "new", price: 579, note: "Menor histórico Black Friday" },
+        { id: "h-lg-4", date: "2026-12-28", platform: "Amazon", condition: "new", price: 589, note: "Oferta atual" }
+      ]
     },
     {
       id: "d-aoc-24g50f",
-      name: "AOC AGON G50 24G50F",
-      category: "Monitor",
-      price: "~R$ 623",
+      name: "AOC AGON G50 24G50F 24\" IPS 144Hz",
+      category: "Monitores",
+      conditionScope: "new",
       status: "pesquisando",
+      targetPrice: 600,
       specs: "24\" IPS · 144 Hz nativo · 300 cd/m² · Saída P2",
       pros: "Painel IPS com 144 Hz nativo, brilho forte de 300 cd/m² e saída P2 presente.",
-      cons: "Preço costuma ficar ligeiramente acima de R$ 600 sem cupom.",
+      cons: "Costuma oscilar ligeiramente acima de R$ 600 fora de campanhas com cupom.",
       verdict: "Forte favorito para setup principal: brilho alto para ambientes claros e 144 Hz nativos.",
-      url: "https://www.google.com/search?q=AOC+AGON+G50+24G50F+pre%C3%A7o"
-    },
-    {
-      id: "d-philips-221v8",
-      name: "Philips 221V8LBW3",
-      category: "Monitor",
-      price: "~R$ 449",
-      status: "promocao",
-      specs: "21.5\" VA · Full HD · Saída P2",
-      pros: "Valor muito acessível em promoção, bom contraste do painel VA e inclui saída P2.",
-      cons: "Tela menor (21.5\") e foco mais voltado para estudo/escritório do que alta taxa de Hz.",
-      verdict: "Ótimo custo-benefício de entrada ou excelente monitor secundário vertical para código.",
-      url: "https://www.google.com/search?q=Philips+221V8LBW3+pre%C3%A7o"
-    },
-    {
-      id: "d-samsung-s3",
-      name: "Samsung Essential S3 24\"",
-      category: "Monitor",
-      price: "~R$ 600",
-      status: "pesquisando",
-      specs: "24\" FHD · 2× HDMI · Sem saída P2",
-      pros: "Design limpo, fácil de encontrar em lojas nacionais e duas portas HDMI práticas para alternar fontes.",
-      cons: "Não possui saída de áudio P2 integrada.",
-      verdict: "Boa opção pela dupla entrada HDMI, mas perde pontos frente ao LG/AOC pela ausência do P2.",
-      url: "https://www.google.com/search?q=Samsung+Essential+S3+24+monitor+pre%C3%A7o"
-    },
-    {
-      id: "d-iphone-xs-bat",
-      name: "Baterias de reposição para iPhone XS (Deji / Nohon / Wefix Anatel)",
-      category: "Mobile/Reposição",
-      price: "R$ 85 – R$ 155",
-      status: "pesquisando",
-      specs: "Compatível iPhone XS · Alta capacidade / Selo Anatel",
-      pros: "Deji e Nohon têm boa reputação de ciclos reais; Wefix traz homologação Anatel e garantia local.",
-      cons: "Necessário verificar data do lote e incluir fita adesiva de vedação na troca.",
-      verdict: "Avaliar Wefix Anatel pela garantia nacional versus Deji/Nohon pela capacidade real reportada.",
-      url: "https://www.google.com/search?q=bateria+iPhone+XS+Deji+Nohon+Wefix+Anatel"
+      offers: [
+        { id: "o-aoc-1", platform: "KaBuM!", url: "https://www.kabum.com.br/busca/AOC+24G50F", condition: "new", price: 619, label: "Novo · PIX", recordedAt: "2026-12-28" },
+        { id: "o-aoc-2", platform: "Amazon", url: "https://www.amazon.com.br/s?k=AOC+24G50F", condition: "new", price: 639, label: "Novo · Prime", recordedAt: "2026-12-28" },
+        { id: "o-aoc-3", platform: "Magalu", url: "https://www.magazineluiza.com.br/busca/aoc+24g50f/", condition: "new", price: 679, label: "Novo · Retira loja", recordedAt: "2026-12-28" }
+      ],
+      history: [
+        { id: "h-aoc-1", date: "2026-05-05", platform: "Amazon", condition: "new", price: 699, note: "Referência Mai/26" },
+        { id: "h-aoc-2", date: "2026-09-10", platform: "KaBuM!", condition: "new", price: 649, note: "Semana Tech" },
+        { id: "h-aoc-3", date: "2026-11-28", platform: "KaBuM!", condition: "new", price: 599, note: "Black Friday" },
+        { id: "h-aoc-4", date: "2026-12-28", platform: "KaBuM!", condition: "new", price: 619, note: "Cotação atual" }
+      ]
     }
   ]
 };
@@ -3670,7 +4074,7 @@ const APP = (() => {
     theme: "tsc.theme.v1",
     agenda: "tsc.agenda.v1",
     notes: "tsc.notes.v1",
-    deals: "tsc.deals.v1",
+    deals: "tsc.deals.v2",
     github: "tsc.github.v1"
   };
 
@@ -3810,9 +4214,11 @@ const APP = (() => {
     notesSavedMsg: "",
     deals: storageGet(KEYS.deals, null) || JSON.parse(JSON.stringify(DATA.defaultDeals)),
     dealsCat: "all",
+    dealsCond: "all",
     dealsStatus: "all",
     dealsQuery: "",
     dealsFormOpen: false,
+    dealsDraftOffers: [],
     cleanups: []
   };
 
@@ -4559,7 +4965,7 @@ const APP = (() => {
         </div>
       </section>
 
-      <!-- F. DEALS & COST-BENEFIT SHOWCASE -->
+      <!-- F. DEALS & MULTI-PLATFORM PRICE COMPARATOR -->
       <section class="sec" id="achados" data-surface="sodium">
         <div class="grid sec-head">
           <p class="col-1-4 t-micro fw-600">${esc(t.deals.kicker)}</p>
@@ -4569,6 +4975,7 @@ const APP = (() => {
         <div class="grid">
           <div class="col-full controls-bar">
             <div class="seg-group" id="deals-cat-filters"></div>
+            <div class="seg-group" id="deals-cond-filters"></div>
             <div class="seg-group" id="deals-status-filters"></div>
           </div>
         </div>
@@ -4576,7 +4983,7 @@ const APP = (() => {
         <div class="grid">
           <div class="col-full" style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
-              <input type="search" class="text-input" id="deals-search" placeholder="${esc(t.deals.searchPlaceholder)}" value="${esc(state.dealsQuery)}" aria-label="${esc(t.deals.searchPlaceholder)}" style="width:240px;">
+              <input type="search" class="text-input" id="deals-search" placeholder="${esc(t.deals.searchPlaceholder)}" value="${esc(state.dealsQuery)}" aria-label="${esc(t.deals.searchPlaceholder)}" style="width:260px;">
               <span class="t-micro t-mono fw-600" id="deals-count" aria-live="polite"></span>
             </div>
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
@@ -4590,7 +4997,84 @@ const APP = (() => {
           <div class="col-full">
             <form class="deals-form-panel" id="deals-form" ${state.dealsFormOpen ? "" : "hidden"} novalidate>
               <h3 class="t-h3">${esc(t.deals.formTitle)}</h3>
-              <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));">
+
+              <!-- Quick Link Paster / Multi-platform Builder -->
+              <div class="deal-link-builder">
+                <p class="t-micro fw-600">${esc(t.deals.linkBuilderTitle)}</p>
+                <div class="form-grid" style="margin-top:10px;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));">
+                  <div class="field-group" style="grid-column:1 / -1;">
+                    <label class="t-micro fw-600" for="deal-link-url">${esc(t.deals.linkUrlLabel)}</label>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                      <input class="text-input" id="deal-link-url" type="url" placeholder="${esc(t.deals.linkUrlPlaceholder)}" style="flex:1;min-width:220px;">
+                      <button type="button" class="btn-outline btn-sm t-micro" id="deal-extract-apify-btn">Extrair via Apify</button>
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-platform">${esc(t.deals.linkPlatformLabel)}</label>
+                    <input class="text-input" id="deal-link-platform" type="text" placeholder="OLX, Mercado Livre, Amazon...">
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-cond">${esc(t.deals.linkCondLabel)}</label>
+                    <select class="select-input" id="deal-link-cond">
+                      <option value="used">${esc(t.deals.conditions.used)}</option>
+                      <option value="new">${esc(t.deals.conditions.new)}</option>
+                      <option value="refurbished">${esc(t.deals.conditions.refurbished)}</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-price">${esc(t.deals.linkPriceLabel)}</label>
+                    <input class="text-input t-mono" id="deal-link-price" type="number" step="0.01" min="0" placeholder="1480">
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-date">${esc(t.deals.linkDateLabel)}</label>
+                    <input class="text-input t-mono" id="deal-link-date" type="date" value="${isoDateOffset(0)}">
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-note">${esc(t.deals.linkNoteLabel)}</label>
+                    <input class="text-input" id="deal-link-note" type="text" placeholder="${esc(t.deals.linkNotePlaceholder)}">
+                  </div>
+                </div>
+                <div style="margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                  <span class="t-micro t-muted" id="deal-link-hint"></span>
+                  <button type="button" class="btn-outline btn-sm t-micro" id="deal-add-draft-link">${esc(t.deals.addLinkBtn)}</button>
+                </div>
+                <div class="deal-draft-list" id="deal-draft-links"></div>
+
+                <!-- Optional Apify + Cloudflare Worker D1 Assistant -->
+                <details style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(128,128,128,0.28);">
+                  <summary class="t-micro fw-600" style="cursor:pointer;">Buscar preços via Apify &amp; Sincronizar Worker D1 (OLX · Mercado Livre · Amazon · Shopee)</summary>
+                  <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                      <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Cloudflare Worker (salvo só nesta aba)" style="flex:1;min-width:220px;">
+                      <button type="button" class="btn-outline btn-sm t-micro" id="deal-check-worker-btn">Conectar Worker</button>
+                      <span class="t-micro t-muted" id="deal-worker-status" aria-live="polite"></span>
+                    </div>
+
+                    <div class="deal-inline-grid">
+                      <input class="text-input t-micro" id="apify-search-q" type="search" placeholder="Ex.: Nintendo Switch OLED, ThinkPad T14, RX 6600">
+                      <select class="select-input t-micro" id="apify-search-cond">
+                        <option value="any">Qualquer condição</option>
+                        <option value="used" selected>Usados</option>
+                        <option value="new">Novos</option>
+                      </select>
+                      <input class="text-input t-micro t-mono" id="apify-search-uf" type="text" maxlength="2" placeholder="UF OLX (ex.: MA, SP)">
+                      <button type="button" class="btn-primary btn-sm t-micro" id="apify-search-btn"><span>Buscar na Apify</span></button>
+                    </div>
+
+                    <div style="display:flex;flex-wrap:wrap;gap:12px;" class="t-micro">
+                      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="apify-plat-chk" value="OLX" checked> OLX Brasil</label>
+                      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="apify-plat-chk" value="Mercado Livre" checked> Mercado Livre</label>
+                      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="apify-plat-chk" value="Amazon"> Amazon BR</label>
+                      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="apify-plat-chk" value="Shopee"> Shopee BR</label>
+                    </div>
+
+                    <div id="apify-search-status" class="t-micro t-muted" aria-live="polite"></div>
+                    <div id="apify-search-results" class="deal-draft-list"></div>
+                  </div>
+                </details>
+              </div>
+
+              <div class="form-grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));">
                 <div class="field-group">
                   <label class="t-micro fw-600" for="deal-name">${esc(t.deals.nameLabel)}</label>
                   <input class="text-input" id="deal-name" type="text" required placeholder="${esc(t.deals.namePlaceholder)}">
@@ -4602,8 +5086,8 @@ const APP = (() => {
                   </select>
                 </div>
                 <div class="field-group">
-                  <label class="t-micro fw-600" for="deal-price">${esc(t.deals.priceLabel)}</label>
-                  <input class="text-input t-mono" id="deal-price" type="text" required placeholder="${esc(t.deals.pricePlaceholder)}">
+                  <label class="t-micro fw-600" for="deal-target">${esc(t.deals.targetLabel)}</label>
+                  <input class="text-input t-mono" id="deal-target" type="number" step="0.01" min="0" placeholder="${esc(t.deals.targetPlaceholder)}">
                 </div>
                 <div class="field-group">
                   <label class="t-micro fw-600" for="deal-status">${esc(t.deals.statusLabel)}</label>
@@ -4616,10 +5100,6 @@ const APP = (() => {
                 <div class="field-group">
                   <label class="t-micro fw-600" for="deal-specs">${esc(t.deals.specsLabel)}</label>
                   <input class="text-input" id="deal-specs" type="text" placeholder="${esc(t.deals.specsPlaceholder)}">
-                </div>
-                <div class="field-group">
-                  <label class="t-micro fw-600" for="deal-url">${esc(t.deals.urlLabel)}</label>
-                  <input class="text-input" id="deal-url" type="url" placeholder="https://...">
                 </div>
                 <div class="field-group">
                   <label class="t-micro fw-600" for="deal-pros">${esc(t.deals.prosLabel)}</label>
@@ -5702,8 +6182,170 @@ const APP = (() => {
   }
 
   /* ==========================================================================
-     9. DEALS & COST-BENEFIT SHOWCASE
+     9. DEALS, MULTI-PLATFORM COMPARISON & HISTORICAL PERIOD TRACKER
      ========================================================================== */
+  function formatBrl(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "—";
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
+  }
+
+  function formatPeriodShort(iso) {
+    if (!iso || !iso.includes("-")) return iso || "";
+    const parts = iso.split("-");
+    const monthsPt = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+    const mName = state.lang === "en-US" ? monthsEn[mIdx] : monthsPt[mIdx];
+    return `${mName}/${parts[0].slice(2)}`;
+  }
+
+  function detectPlatformClient(rawUrl) {
+    try {
+      const u = new URL(safeUrl(rawUrl));
+      const host = u.hostname.toLowerCase();
+      const path = u.pathname.toLowerCase();
+      const rules = [
+        [/(^|\.)olx\.com\.br$/, "OLX", "used"],
+        [/(^|\.)(mercadolivre\.com\.br|mercadolibre\.com|meli\.la)$/, "Mercado Livre", path.includes("usado") ? "used" : "new"],
+        [/(^|\.)(amazon\.com\.br|amzn\.to|a\.co)$/, "Amazon", "new"],
+        [/(^|\.)kabum\.com\.br$/, "KaBuM!", "new"],
+        [/(^|\.)pichau\.com\.br$/, "Pichau", "new"],
+        [/(^|\.)terabyteshop\.com\.br$/, "Terabyte", "new"],
+        [/(^|\.)(magazineluiza\.com\.br|magalu\.com\.br)$/, "Magalu", "new"],
+        [/(^|\.)(shopee\.com\.br|shope\.ee)$/, "Shopee", "new"],
+        [/(^|\.)aliexpress\.com$/, "AliExpress", "new"],
+        [/(^|\.)enjoei\.com\.br$/, "Enjoei", "used"],
+        [/(^|\.)facebook\.com$/, "Facebook Marketplace", "used"],
+        [/(^|\.)trocafone\.com\.br$/, "Trocafone", "refurbished"]
+      ];
+      for (const [re, name, cond] of rules) {
+        if (re.test(host)) {
+          return { platform: name, condition: path.includes("usado") ? "used" : cond, slugTitle: guessTitleFromUrlClient(u) };
+        }
+      }
+      return { platform: host.replace(/^www\./, ""), condition: "new", slugTitle: guessTitleFromUrlClient(u) };
+    } catch {
+      return { platform: "", condition: "used", slugTitle: "" };
+    }
+  }
+
+  function guessTitleFromUrlClient(u) {
+    const segs = u.pathname.split("/").filter(s => s.length >= 4 && !/^(dp|gp|produto|p|item|anuncio|mlb-?\d+|_jm|\d+|brasil|busca|search|s)$/i.test(s));
+    if (segs.length === 0) {
+      const q = u.searchParams.get("q") || u.searchParams.get("k") || "";
+      return q ? q.replace(/\+/g, " ").trim() : "";
+    }
+    const best = segs.sort((a, b) => b.length - a.length)[0];
+    let decoded = best;
+    try { decoded = decodeURIComponent(best); } catch {}
+    const cleaned = decoded
+      .replace(/^MLB-?\d+-/i, "")
+      .replace(/-_JM$/i, "")
+      .replace(/-\d{7,}$/g, "")
+      .replace(/[-_+]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return cleaned.length >= 3 ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : "";
+  }
+
+  function computeDealStats(deal) {
+    const offers = Array.isArray(deal.offers) ? [...deal.offers].sort((a, b) => Number(a.price) - Number(b.price)) : [];
+    const history = Array.isArray(deal.history) ? [...deal.history].sort((a, b) => String(a.date).localeCompare(String(b.date))) : [];
+    const prices = offers.map(o => Number(o.price)).filter(v => Number.isFinite(v) && v > 0);
+    const histPrices = history.map(h => Number(h.price)).filter(v => Number.isFinite(v) && v > 0);
+    const bestPrice = prices.length ? Math.min(...prices) : (histPrices.length ? histPrices[histPrices.length - 1] : 0);
+    const maxPrice = prices.length ? Math.max(...prices) : bestPrice;
+    const minHist = histPrices.length ? Math.min(...histPrices) : bestPrice;
+    const maxHist = histPrices.length ? Math.max(...histPrices) : maxPrice;
+    const savePct = maxPrice > bestPrice ? Math.round(((maxPrice - bestPrice) / maxPrice) * 100) : 0;
+    const belowTarget = Number(deal.targetPrice) > 0 && bestPrice > 0 && bestPrice <= Number(deal.targetPrice);
+    const platforms = new Set(offers.map(o => o.platform));
+    return { offers, history, bestPrice, maxPrice, minHist, maxHist, savePct, belowTarget, platformCount: platforms.size };
+  }
+
+  function renderSparklineSvg(history, targetPrice, bestPrice) {
+    const t = dict().deals;
+    const pts = history.length > 0 ? history : [{ date: isoDateOffset(0), price: bestPrice || 0 }];
+    const vals = pts.map(p => Number(p.price)).filter(Number.isFinite);
+    const targetNum = Number(targetPrice) > 0 ? Number(targetPrice) : null;
+    const minV = Math.min(...vals, targetNum || Infinity);
+    const maxV = Math.max(...vals, targetNum || 0);
+    const span = Math.max(maxV - minV, maxV * 0.08, 1);
+    const w = 240, h = 54, px = 6, py = 7;
+    const plotW = w - px * 2, plotH = h - py * 2;
+    const toY = v => Number((py + (1 - (v - minV) / span) * plotH).toFixed(1));
+    const coords = pts.map((p, idx) => ({
+      x: pts.length === 1 ? w / 2 : Number((px + (idx / (pts.length - 1)) * plotW).toFixed(1)),
+      y: toY(Number(p.price)),
+      date: p.date,
+      price: Number(p.price)
+    }));
+    const lineD = coords.length === 1
+      ? `M ${px} ${coords[0].y} L ${w - px} ${coords[0].y}`
+      : coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x} ${c.y}`).join(" ");
+    const strokeCol = state.theme === "liquid" ? "#00F0FF" : "#2370E8";
+    const targetCol = state.theme === "liquid" ? "#D946EF" : "#D873B3";
+    const dotCol = state.theme === "liquid" ? "#10B981" : "#2BA676";
+    const targetLine = targetNum !== null
+      ? `<line x1="${px}" y1="${toY(targetNum)}" x2="${w - px}" y2="${toY(targetNum)}" stroke="${targetCol}" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/>`
+      : "";
+    const dots = coords.map((c, idx) =>
+      `<circle cx="${c.x}" cy="${c.y}" r="${idx === coords.length - 1 ? 3.2 : 2.2}" fill="${idx === coords.length - 1 ? dotCol : strokeCol}"/>`
+    ).join("");
+    const minObs = Math.min(...vals);
+    const maxObs = Math.max(...vals);
+    const firstLabel = formatPeriodShort(pts[0].date);
+    const lastLabel = formatPeriodShort(pts[pts.length - 1].date);
+
+    return `
+      <div class="deal-spark-box">
+        <div class="deal-spark-head t-mono">
+          <span>${esc(t.historyPeriods(pts.length))}</span>
+          <span>Min <strong>${esc(formatBrl(minObs))}</strong> · Máx <strong>${esc(formatBrl(maxObs))}</strong></span>
+        </div>
+        <svg class="deal-spark-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolução de preço">
+          ${targetLine}
+          <path d="${lineD}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          ${dots}
+        </svg>
+        <div class="deal-spark-foot t-mono">
+          <span>${esc(firstLabel)}${pts.length > 1 ? ` → ${esc(lastLabel)}` : ""}</span>
+          <span>${targetNum ? `Alvo: ${esc(formatBrl(targetNum))}` : ""}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDraftOffersList() {
+    const t = dict().deals;
+    const wrap = document.getElementById("deal-draft-links");
+    if (!wrap) return;
+    if (state.dealsDraftOffers.length === 0) {
+      wrap.innerHTML = "";
+      return;
+    }
+    wrap.innerHTML = state.dealsDraftOffers.map((o, idx) => `
+      <div class="deal-draft-item t-micro">
+        <span>
+          <strong>${esc(o.platform)}</strong>
+          (${esc(t.conditions[o.condition] || o.condition)}) ·
+          <strong class="t-mono">${esc(formatBrl(o.price))}</strong> ·
+          <span class="t-mono t-muted">${esc(formatPeriodShort(o.recordedAt))}</span>
+          ${o.label ? ` · ${esc(o.label)}` : ""}
+        </span>
+        <button type="button" class="btn-text t-micro" style="min-height:24px;" data-rm-draft="${idx}">${esc(t.removeBtn)}</button>
+      </div>
+    `).join("");
+
+    wrap.querySelectorAll("[data-rm-draft]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.dealsDraftOffers.splice(Number(btn.dataset.rmDraft), 1);
+        renderDraftOffersList();
+      });
+    });
+  }
+
   function initDealsSection() {
     const t = dict().deals;
     const catWrap = document.getElementById("deals-cat-filters");
@@ -5716,6 +6358,19 @@ const APP = (() => {
       const btn = e.target.closest("button[data-deal-cat]");
       if (!btn) return;
       state.dealsCat = btn.dataset.dealCat;
+      renderDeals();
+    });
+
+    const condWrap = document.getElementById("deals-cond-filters");
+    condWrap.innerHTML = [
+      `<button type="button" class="filter-btn t-micro" data-deal-cond="all" aria-pressed="${state.dealsCond === "all"}">${esc(t.allConds)}</button>`,
+      ...["used", "new", "refurbished"].map(c => `<button type="button" class="filter-btn t-micro" data-deal-cond="${c}" aria-pressed="${state.dealsCond === c}">${esc(t.conditions[c])}</button>`)
+    ].join("");
+
+    condWrap.addEventListener("click", e => {
+      const btn = e.target.closest("button[data-deal-cond]");
+      if (!btn) return;
+      state.dealsCond = btn.dataset.dealCond;
       renderDeals();
     });
 
@@ -5744,33 +6399,295 @@ const APP = (() => {
       state.dealsFormOpen = !state.dealsFormOpen;
       form.hidden = !state.dealsFormOpen;
       toggleFormBtn.innerHTML = `<span>${esc(state.dealsFormOpen ? t.hideForm : t.addToggle)}</span>`;
-      if (state.dealsFormOpen) document.getElementById("deal-name").focus();
+      if (state.dealsFormOpen) document.getElementById("deal-link-url").focus();
+    });
+
+    // Auto-detect platform, condition & slug title when pasting a link
+    const linkUrlInput = document.getElementById("deal-link-url");
+    const linkPlatInput = document.getElementById("deal-link-platform");
+    const linkCondInput = document.getElementById("deal-link-cond");
+    const linkHintEl = document.getElementById("deal-link-hint");
+    const dealNameInput = document.getElementById("deal-name");
+
+    linkUrlInput.addEventListener("input", () => {
+      const raw = linkUrlInput.value.trim();
+      if (!raw) { linkHintEl.textContent = ""; return; }
+      const info = detectPlatformClient(raw);
+      if (info.platform) {
+        linkPlatInput.value = info.platform;
+        linkCondInput.value = info.condition;
+        linkHintEl.textContent = `Detectado: ${info.platform} (${t.conditions[info.condition] || info.condition})`;
+        if (!dealNameInput.value.trim() && info.slugTitle) {
+          dealNameInput.value = info.slugTitle;
+        }
+      }
+    });
+
+    function consumeCurrentLinkFields() {
+      const rawUrl = linkUrlInput.value.trim();
+      const priceVal = Number(document.getElementById("deal-link-price").value);
+      if (!rawUrl || !Number.isFinite(priceVal) || priceVal <= 0) return null;
+      const detected = detectPlatformClient(rawUrl);
+      const platform = linkPlatInput.value.trim() || detected.platform || "Link";
+      const condition = linkCondInput.value || detected.condition || "used";
+      const recordedAt = document.getElementById("deal-link-date").value || isoDateOffset(0);
+      const label = document.getElementById("deal-link-note").value.trim();
+      return {
+        id: "o-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+        platform,
+        url: safeUrl(rawUrl),
+        condition,
+        price: priceVal,
+        label,
+        recordedAt
+      };
+    }
+
+    function getAdminSecret() {
+      try { return window.sessionStorage.getItem("tsc.deals.admin_secret") || ""; } catch { return ""; }
+    }
+
+    function setAdminSecret(val) {
+      try {
+        if (val) window.sessionStorage.setItem("tsc.deals.admin_secret", val);
+        else window.sessionStorage.removeItem("tsc.deals.admin_secret");
+      } catch {}
+    }
+
+    const adminSecretInput = document.getElementById("deal-admin-secret");
+    const workerStatusEl = document.getElementById("deal-worker-status");
+    if (adminSecretInput) {
+      adminSecretInput.value = getAdminSecret();
+      adminSecretInput.addEventListener("change", () => setAdminSecret(adminSecretInput.value.trim()));
+    }
+
+    const checkWorkerBtn = document.getElementById("deal-check-worker-btn");
+    if (checkWorkerBtn) {
+      checkWorkerBtn.addEventListener("click", async () => {
+        const secret = adminSecretInput ? adminSecretInput.value.trim() : "";
+        setAdminSecret(secret);
+        if (!secret) {
+          workerStatusEl.textContent = "Informe o ADMIN_SECRET para conectar ao Worker.";
+          return;
+        }
+        workerStatusEl.textContent = "Verificando Worker...";
+        try {
+          const res = await fetch("/api/admin/capabilities", { headers: { Authorization: `Bearer ${secret}` } });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          workerStatusEl.textContent = data.apify_enabled
+            ? `Conectado · Apify ativa (${(data.apify_platforms || []).join(", ")})`
+            : "Worker conectado (configure APIFY_API_TOKEN para extração automática)";
+        } catch (err) {
+          workerStatusEl.textContent = `Indisponível localmente ou chave inválida (${err.message}).`;
+        }
+      });
+    }
+
+    const extractApifyBtn = document.getElementById("deal-extract-apify-btn");
+    if (extractApifyBtn) {
+      extractApifyBtn.addEventListener("click", async () => {
+        const rawUrl = linkUrlInput.value.trim();
+        const secret = (adminSecretInput ? adminSecretInput.value.trim() : "") || getAdminSecret();
+        if (!rawUrl) {
+          linkHintEl.textContent = "Cole primeiro a URL do anúncio.";
+          return;
+        }
+        if (!secret) {
+          linkHintEl.textContent = "Abra 'Buscar preços via Apify' abaixo e informe o ADMIN_SECRET do Worker.";
+          return;
+        }
+        setAdminSecret(secret);
+        extractApifyBtn.disabled = true;
+        linkHintEl.textContent = "Consultando Worker + Apify (pode levar alguns segundos)...";
+        try {
+          const res = await fetch("/api/admin/parse-link", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+            body: JSON.stringify({ url: rawUrl, use_apify: true })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          if (data.platform) linkPlatInput.value = data.platform;
+          if (data.suggested_condition) linkCondInput.value = data.suggested_condition;
+          if (data.title && !dealNameInput.value.trim()) dealNameInput.value = data.title;
+          if (data.price) document.getElementById("deal-link-price").value = String(data.price);
+          linkHintEl.textContent = data.note || "Dados preenchidos via Worker/Apify.";
+        } catch (err) {
+          linkHintEl.textContent = `Não foi possível extrair via Worker (${err.message}). Preencha manualmente.`;
+        } finally {
+          extractApifyBtn.disabled = false;
+        }
+      });
+    }
+
+    const apifySearchBtn = document.getElementById("apify-search-btn");
+    const apifySearchStatus = document.getElementById("apify-search-status");
+    const apifyResultsWrap = document.getElementById("apify-search-results");
+    if (apifySearchBtn) {
+      apifySearchBtn.addEventListener("click", async () => {
+        const q = (document.getElementById("apify-search-q").value || "").trim();
+        const secret = (adminSecretInput ? adminSecretInput.value.trim() : "") || getAdminSecret();
+        const platforms = Array.from(document.querySelectorAll(".apify-plat-chk:checked")).map(el => el.value);
+        if (!q || platforms.length === 0) {
+          apifySearchStatus.textContent = "Informe um produto e selecione ao menos uma plataforma.";
+          return;
+        }
+        if (!secret) {
+          apifySearchStatus.textContent = "Informe o ADMIN_SECRET do Worker acima para executar a busca Apify.";
+          return;
+        }
+        setAdminSecret(secret);
+        apifySearchBtn.disabled = true;
+        apifySearchStatus.textContent = `Buscando "${q}" em ${platforms.join(", ")} via Apify...`;
+        apifyResultsWrap.innerHTML = "";
+        try {
+          const res = await fetch("/api/admin/apify/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+            body: JSON.stringify({
+              query: q,
+              platforms,
+              condition: document.getElementById("apify-search-cond").value,
+              state: (document.getElementById("apify-search-uf").value || "").trim().toUpperCase() || undefined,
+              max_per_platform: 5,
+              sort_by: "price_asc"
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          const list = Array.isArray(data.results) ? data.results : [];
+          apifySearchStatus.textContent = `${list.length} oferta(s) encontrada(s) via Apify.`;
+          apifyResultsWrap.innerHTML = list.map((item, idx) => `
+            <div class="deal-draft-item t-micro">
+              <div style="min-width:0;flex:1;">
+                <strong>${esc(item.platform)}</strong>
+                (${esc(t.conditions[item.condition] || item.condition)}) ·
+                <strong class="t-mono">${esc(formatBrl(item.price))}</strong>
+                ${item.location ? ` · <span class="t-muted">${esc(item.location)}</span>` : ""}
+                <div class="t-muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.title)}</div>
+              </div>
+              <button type="button" class="btn-outline btn-sm t-micro" style="height:30px;padding:0 10px;" data-pick-apify="${idx}">+ Incluir</button>
+            </div>
+          `).join("");
+
+          apifyResultsWrap.querySelectorAll("[data-pick-apify]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const picked = list[Number(btn.dataset.pickApify)];
+              if (!picked) return;
+              state.dealsDraftOffers.push({
+                id: "o-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+                platform: picked.platform,
+                url: safeUrl(picked.url),
+                condition: picked.condition || "used",
+                price: Number(picked.price),
+                label: [picked.shipping_info, picked.location].filter(Boolean).join(" · "),
+                recordedAt: isoDateOffset(0)
+              });
+              if (!dealNameInput.value.trim()) dealNameInput.value = picked.title;
+              renderDraftOffersList();
+              btn.textContent = "Incluído ✓";
+              btn.disabled = true;
+            });
+          });
+        } catch (err) {
+          apifySearchStatus.textContent = `Falha na busca Apify: ${err.message}`;
+        } finally {
+          apifySearchBtn.disabled = false;
+        }
+      });
+    }
+
+    document.getElementById("deal-add-draft-link").addEventListener("click", () => {
+      const fb = document.getElementById("deal-feedback");
+      const entry = consumeCurrentLinkFields();
+      if (!entry) {
+        fb.innerHTML = `<p class="inline-msg is-error t-micro">${esc(t.linkValidationError)}</p>`;
+        return;
+      }
+      state.dealsDraftOffers.push(entry);
+      linkUrlInput.value = "";
+      linkPlatInput.value = "";
+      document.getElementById("deal-link-price").value = "";
+      document.getElementById("deal-link-note").value = "";
+      linkHintEl.textContent = "";
+      fb.innerHTML = "";
+      renderDraftOffersList();
     });
 
     form.addEventListener("submit", e => {
       e.preventDefault();
-      const name = document.getElementById("deal-name").value.trim();
-      const price = document.getElementById("deal-price").value.trim();
+      const name = dealNameInput.value.trim();
       const fb = document.getElementById("deal-feedback");
-      if (!name || !price) {
+      const pendingOffer = consumeCurrentLinkFields();
+      const offers = [...state.dealsDraftOffers, ...(pendingOffer ? [pendingOffer] : [])];
+
+      if (!name || offers.length === 0) {
         fb.innerHTML = `<p class="inline-msg is-error t-micro">${esc(t.validationError)}</p>`;
         return;
       }
-      const rawUrl = document.getElementById("deal-url").value.trim();
-      state.deals.unshift({
+
+      const condSet = new Set(offers.map(o => o.condition));
+      const conditionScope = condSet.size > 1 ? "both" : (offers[0].condition === "new" ? "new" : "used");
+      const targetVal = Number(document.getElementById("deal-target").value);
+      const history = offers.map(o => ({
+        id: "h-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+        date: o.recordedAt || isoDateOffset(0),
+        platform: o.platform,
+        condition: o.condition,
+        price: o.price,
+        note: o.label || `Registro (${o.platform})`
+      }));
+
+      const newDeal = {
         id: "d-" + Date.now(),
         name,
         category: document.getElementById("deal-cat").value,
-        price,
+        conditionScope,
         status: document.getElementById("deal-status").value,
+        targetPrice: Number.isFinite(targetVal) && targetVal > 0 ? targetVal : null,
         specs: document.getElementById("deal-specs").value.trim() || "—",
-        pros: document.getElementById("deal-pros").value.trim() || "Bom custo-benefício observado.",
-        cons: document.getElementById("deal-cons").value.trim() || "Monitorar oscilação de estoque e frete.",
-        verdict: document.getElementById("deal-verdict").value.trim() || "Item acompanhado na curadoria pessoal.",
-        url: rawUrl ? safeUrl(rawUrl) : `https://www.google.com/search?q=${encodeURIComponent(name + " preço")}`
-      });
+        pros: document.getElementById("deal-pros").value.trim() || "Comparado entre plataformas na curadoria manual.",
+        cons: document.getElementById("deal-cons").value.trim() || "Conferir frete, reputação e estado do anúncio.",
+        verdict: document.getElementById("deal-verdict").value.trim() || "Item acompanhado na curadoria multi-plataforma.",
+        offers,
+        history
+      };
+      state.deals.unshift(newDeal);
       storageSet(KEYS.deals, state.deals);
+
+      // Sync to Cloudflare Worker D1 if ADMIN_SECRET is set in this session
+      const secret = getAdminSecret();
+      if (secret) {
+        fetch("/api/admin/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+          body: JSON.stringify({
+            name: newDeal.name,
+            category: newDeal.category,
+            condition_scope: newDeal.conditionScope,
+            status: newDeal.status,
+            target_price: newDeal.targetPrice,
+            specs: newDeal.specs,
+            pros: newDeal.pros,
+            cons: newDeal.cons,
+            verdict: newDeal.verdict,
+            offers: newDeal.offers.map(o => ({
+              platform: o.platform,
+              url: o.url,
+              condition: o.condition,
+              current_price: o.price,
+              label: o.label,
+              recorded_at: o.recordedAt
+            }))
+          })
+        }).catch(() => {});
+      }
+
+      state.dealsDraftOffers = [];
       form.reset();
+      document.getElementById("deal-link-date").value = isoDateOffset(0);
+      renderDraftOffersList();
       fb.innerHTML = "";
       state.dealsFormOpen = false;
       form.hidden = true;
@@ -5781,14 +6698,204 @@ const APP = (() => {
     document.getElementById("deals-reset-btn").addEventListener("click", () => {
       state.deals = JSON.parse(JSON.stringify(DATA.defaultDeals));
       state.dealsCat = "all";
+      state.dealsCond = "all";
       state.dealsStatus = "all";
       state.dealsQuery = "";
+      state.dealsDraftOffers = [];
       search.value = "";
       storageSet(KEYS.deals, state.deals);
+      renderDraftOffersList();
       renderDeals();
     });
 
+    renderDraftOffersList();
     renderDeals();
+  }
+
+  function openDealComparisonDialog(dealId) {
+    const deal = state.deals.find(item => item.id === dealId);
+    if (!deal) return;
+    const t = dict().deals;
+    const stats = computeDealStats(deal);
+    const bestOffer = stats.offers[0];
+    const bestHref = bestOffer ? safeUrl(bestOffer.url) : `https://www.google.com/search?q=${encodeURIComponent(deal.name)}`;
+
+    const offersHtml = stats.offers.map((o, idx) => `
+      <div class="deal-offer-row ${idx === 0 ? "is-best" : ""}">
+        <div class="deal-offer-left">
+          <div class="deal-offer-plat t-micro">
+            <span>${esc(o.platform)}</span>
+            <span class="deal-chip ${o.condition === "used" ? "deal-chip-used" : o.condition === "refurbished" ? "deal-chip-refurb" : "deal-chip-new"}">${esc(t.conditions[o.condition] || o.condition)}</span>
+            <span class="t-mono t-muted">${esc(formatPeriodShort(o.recordedAt))}</span>
+          </div>
+          ${o.label ? `<span class="deal-offer-sub">${esc(o.label)}</span>` : ""}
+        </div>
+        <div style="display:inline-flex;align-items:center;gap:10px;">
+          <span class="deal-offer-price t-mono t-small">${esc(formatBrl(o.price))}</span>
+          <a class="btn-outline btn-sm t-micro" style="height:30px;padding:0 10px;" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
+          ${stats.offers.length > 1 ? `<button type="button" class="btn-text t-micro" style="min-height:28px;" data-modal-del-offer="${esc(o.id)}">×</button>` : ""}
+        </div>
+      </div>
+    `).join("");
+
+    const historyHtml = stats.history.map((h, idx) => {
+      const prev = idx > 0 ? Number(stats.history[idx - 1].price) : null;
+      const deltaPct = prev && prev > 0 ? Math.round(((Number(h.price) - prev) / prev) * 100) : null;
+      const deltaBadge = deltaPct !== null && deltaPct !== 0
+        ? `<span class="t-mono" style="color:${deltaPct < 0 ? "#10B981" : "#FF5A5A"};">${deltaPct > 0 ? "+" : ""}${deltaPct}%</span>`
+        : "";
+      return `
+        <div class="deal-history-row t-micro">
+          <span>
+            <strong class="t-mono">${esc(formatIsoBr(h.date))}</strong> ·
+            <strong>${esc(h.platform)}</strong>
+            (${esc(t.conditions[h.condition] || h.condition)})
+            ${h.note ? ` · <span class="t-muted">${esc(h.note)}</span>` : ""}
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            ${deltaBadge}
+            <strong class="t-mono">${esc(formatBrl(h.price))}</strong>
+            <button type="button" class="btn-text t-micro" style="min-height:24px;" data-modal-del-hist="${esc(h.id)}">×</button>
+          </span>
+        </div>
+      `;
+    }).join("");
+
+    openDetailDialog({
+      kicker: `${deal.category} · ${t.statuses[deal.status] || deal.status} · ${t.platformsCount(stats.platformCount)}`,
+      title: deal.name,
+      bodyHtml: `
+        <p class="t-micro t-mono dialog-spec-box">${esc(deal.specs)}</p>
+        ${renderSparklineSvg(stats.history, deal.targetPrice, stats.bestPrice)}
+
+        <div class="deal-modal-section">
+          <p class="t-micro fw-600">${esc(t.modalOffersHead)}</p>
+          ${offersHtml}
+        </div>
+
+        <div class="deal-modal-section">
+          <p class="t-micro fw-600">${esc(t.modalHistoryHead)}</p>
+          <div class="deal-history-list">${historyHtml}</div>
+        </div>
+
+        <form class="deal-modal-section" id="modal-add-offer-form">
+          <p class="t-micro fw-600">${esc(t.modalAddOfferHead)}</p>
+          <div class="deal-inline-grid">
+            <input class="text-input t-micro" id="m-offer-url" type="url" required placeholder="https://olx.com.br/... ou amazon...">
+            <input class="text-input t-micro" id="m-offer-plat" type="text" placeholder="Plataforma (auto)">
+            <select class="select-input t-micro" id="m-offer-cond">
+              <option value="used">${esc(t.conditions.used)}</option>
+              <option value="new">${esc(t.conditions.new)}</option>
+              <option value="refurbished">${esc(t.conditions.refurbished)}</option>
+            </select>
+            <input class="text-input t-micro t-mono" id="m-offer-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)">
+            <input class="text-input t-micro" id="m-offer-label" type="text" placeholder="Obs. (ex.: OLX Pay)">
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addOfferSubmit)}</button>
+          </div>
+        </form>
+
+        <form class="deal-modal-section" id="modal-add-period-form">
+          <p class="t-micro fw-600">${esc(t.modalAddPeriodHead)}</p>
+          <div class="deal-inline-grid">
+            <input class="text-input t-micro t-mono" id="m-hist-date" type="date" required value="${isoDateOffset(0)}">
+            <input class="text-input t-micro" id="m-hist-plat" type="text" required placeholder="Plataforma (ex.: OLX)">
+            <select class="select-input t-micro" id="m-hist-cond">
+              <option value="used">${esc(t.conditions.used)}</option>
+              <option value="new">${esc(t.conditions.new)}</option>
+              <option value="refurbished">${esc(t.conditions.refurbished)}</option>
+            </select>
+            <input class="text-input t-micro t-mono" id="m-hist-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)">
+            <input class="text-input t-micro" id="m-hist-note" type="text" placeholder="Período/Obs. (ex.: Black Friday)">
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addPeriodSubmit)}</button>
+          </div>
+        </form>
+
+        <div class="deal-modal-section t-small">
+          <p><strong>${esc(t.prosPrefix)}</strong> ${esc(deal.pros)}</p>
+          <p><strong>${esc(t.consPrefix)}</strong> ${esc(deal.cons)}</p>
+          <p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(deal.verdict)}</p>
+        </div>
+      `,
+      footHtml: `
+        <span class="t-micro t-mono fw-600">Menor: ${esc(formatBrl(stats.bestPrice))}${deal.targetPrice ? ` · Alvo: ${esc(formatBrl(deal.targetPrice))}` : ""}</span>
+        <a class="btn-primary btn-sm t-micro" href="${esc(bestHref)}" target="_blank" rel="noopener noreferrer"><span>${esc(t.offerBtn)}</span></a>
+      `
+    });
+
+    const bodyEl = document.getElementById("dialog-body");
+    const mOfferUrl = document.getElementById("m-offer-url");
+    const mOfferPlat = document.getElementById("m-offer-plat");
+    const mOfferCond = document.getElementById("m-offer-cond");
+    if (mOfferUrl) {
+      mOfferUrl.addEventListener("input", () => {
+        const info = detectPlatformClient(mOfferUrl.value.trim());
+        if (info.platform) {
+          mOfferPlat.value = info.platform;
+          mOfferCond.value = info.condition;
+        }
+      });
+    }
+
+    const offerForm = document.getElementById("modal-add-offer-form");
+    if (offerForm) {
+      offerForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const rawUrl = mOfferUrl.value.trim();
+        const price = Number(document.getElementById("m-offer-price").value);
+        if (!rawUrl || !Number.isFinite(price) || price <= 0) return;
+        const info = detectPlatformClient(rawUrl);
+        const platform = mOfferPlat.value.trim() || info.platform || "Link";
+        const condition = mOfferCond.value || info.condition || "used";
+        const label = document.getElementById("m-offer-label").value.trim();
+        const today = isoDateOffset(0);
+        deal.offers.push({ id: "o-" + Date.now(), platform, url: safeUrl(rawUrl), condition, price, label, recordedAt: today });
+        deal.history.push({ id: "h-" + Date.now(), date: today, platform, condition, price, note: label || `Nova oferta (${platform})` });
+        const condSet = new Set(deal.offers.map(o => o.condition));
+        deal.conditionScope = condSet.size > 1 ? "both" : (deal.offers[0].condition === "new" ? "new" : "used");
+        storageSet(KEYS.deals, state.deals);
+        renderDeals();
+        openDealComparisonDialog(dealId);
+      });
+    }
+
+    const periodForm = document.getElementById("modal-add-period-form");
+    if (periodForm) {
+      periodForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const date = document.getElementById("m-hist-date").value;
+        const platform = document.getElementById("m-hist-plat").value.trim();
+        const condition = document.getElementById("m-hist-cond").value;
+        const price = Number(document.getElementById("m-hist-price").value);
+        const note = document.getElementById("m-hist-note").value.trim();
+        if (!date || !platform || !Number.isFinite(price) || price <= 0) return;
+        deal.history.push({ id: "h-" + Date.now(), date, platform, condition, price, note });
+        storageSet(KEYS.deals, state.deals);
+        renderDeals();
+        openDealComparisonDialog(dealId);
+      });
+    }
+
+    bodyEl.querySelectorAll("[data-modal-del-offer]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        deal.offers = deal.offers.filter(o => o.id !== btn.dataset.modalDelOffer);
+        storageSet(KEYS.deals, state.deals);
+        renderDeals();
+        openDealComparisonDialog(dealId);
+      });
+    });
+
+    bodyEl.querySelectorAll("[data-modal-del-hist]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        deal.history = deal.history.filter(h => h.id !== btn.dataset.modalDelHist);
+        storageSet(KEYS.deals, state.deals);
+        renderDeals();
+        openDealComparisonDialog(dealId);
+      });
+    });
   }
 
   function renderDeals() {
@@ -5798,6 +6905,9 @@ const APP = (() => {
     document.querySelectorAll("#deals-cat-filters button[data-deal-cat]").forEach(btn => {
       btn.setAttribute("aria-pressed", btn.dataset.dealCat === state.dealsCat ? "true" : "false");
     });
+    document.querySelectorAll("#deals-cond-filters button[data-deal-cond]").forEach(btn => {
+      btn.setAttribute("aria-pressed", btn.dataset.dealCond === state.dealsCond ? "true" : "false");
+    });
     document.querySelectorAll("#deals-status-filters button[data-deal-status]").forEach(btn => {
       btn.setAttribute("aria-pressed", btn.dataset.dealStatus === state.dealsStatus ? "true" : "false");
     });
@@ -5805,8 +6915,13 @@ const APP = (() => {
     const filtered = state.deals.filter(d => {
       if (state.dealsCat !== "all" && d.category !== state.dealsCat) return false;
       if (state.dealsStatus !== "all" && d.status !== state.dealsStatus) return false;
+      if (state.dealsCond !== "all") {
+        const hasCond = (d.offers || []).some(o => o.condition === state.dealsCond);
+        if (!hasCond) return false;
+      }
       if (!q) return true;
-      return normText([d.name, d.category, d.specs, d.pros, d.cons, d.verdict, d.price].join(" ")).includes(q);
+      const offerHay = (d.offers || []).map(o => `${o.platform} ${o.label || ""}`).join(" ");
+      return normText([d.name, d.category, d.specs, d.pros, d.cons, d.verdict, offerHay].join(" ")).includes(q);
     });
 
     document.getElementById("deals-count").textContent = t.countLabel(filtered.length, state.deals.length);
@@ -5820,9 +6935,14 @@ const APP = (() => {
     const statusOrder = ["pesquisando", "promocao", "comprado"];
 
     grid.innerHTML = filtered.map(d => {
+      const stats = computeDealStats(d);
       const stLabel = t.statuses[d.status] || d.status;
       const stColor = STATUS_COLORS[d.status] || DATA.tokens.ink;
-      const offerHref = safeUrl(d.url) || `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
+      const bestOffer = stats.offers[0];
+      const offerHref = bestOffer ? safeUrl(bestOffer.url) : `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
+      const condBadgeCls = d.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used";
+      const condLabel = t.conditions[d.conditionScope] || d.conditionScope;
+
       return `
         <article class="deal-card">
           <div>
@@ -5833,17 +6953,47 @@ const APP = (() => {
                 <span>${esc(stLabel)}</span>
               </button>
             </div>
+
+            <div class="deal-badge-row">
+              <span class="deal-chip ${condBadgeCls}">${esc(condLabel)}</span>
+              <span class="deal-chip t-mono">${esc(t.platformsCount(stats.platformCount))}</span>
+              ${stats.savePct > 0 ? `<span class="deal-chip deal-chip-save t-mono">${esc(t.saveBadge(stats.savePct))}</span>` : ""}
+              ${stats.belowTarget ? `<span class="deal-chip deal-chip-target">${esc(t.targetHitBadge)}</span>` : ""}
+            </div>
+
             <div class="deal-price-row">
               <h3 class="t-h3">${esc(d.name)}</h3>
             </div>
-            <p class="deal-price t-mono" style="margin-top:6px;">${esc(d.price)}</p>
+
+            <div class="deal-price-meta">
+              <p class="deal-price t-mono">${esc(formatBrl(stats.bestPrice))}</p>
+              ${stats.maxPrice > stats.bestPrice ? `<span class="t-micro t-mono t-muted">até ${esc(formatBrl(stats.maxPrice))}</span>` : ""}
+            </div>
+
             <p class="t-micro t-mono deal-specs">${esc(d.specs)}</p>
+
+            <div class="deal-offers-box">
+              ${stats.offers.slice(0, 3).map((o, idx) => `
+                <a class="deal-offer-row ${idx === 0 ? "is-best" : ""}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">
+                  <div class="deal-offer-left">
+                    <span class="deal-offer-plat t-micro">
+                      <span>${esc(o.platform)}</span>
+                      <span class="t-muted">· ${esc(t.conditions[o.condition] || o.condition)}</span>
+                    </span>
+                    ${o.label ? `<span class="deal-offer-sub">${esc(o.label)}</span>` : ""}
+                  </div>
+                  <span class="deal-offer-price t-mono t-micro">${esc(formatBrl(o.price))} ↗</span>
+                </a>
+              `).join("")}
+            </div>
+
+            ${renderSparklineSvg(stats.history, d.targetPrice, stats.bestPrice)}
+
             <div class="deal-verdict-box t-small" style="margin-top:12px;">
-              <p><strong>${esc(t.prosPrefix)}</strong> ${esc(d.pros)}</p>
-              <p><strong>${esc(t.consPrefix)}</strong> ${esc(d.cons)}</p>
               <p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(d.verdict)}</p>
             </div>
           </div>
+
           <div class="deal-foot">
             <div class="deal-foot-links">
               <a class="btn-primary btn-sm t-micro" href="${esc(offerHref)}" target="_blank" rel="noopener noreferrer"><span>${esc(t.offerBtn)}</span></a>
@@ -5867,25 +7017,7 @@ const APP = (() => {
     });
 
     grid.querySelectorAll("[data-deal-review]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const d = state.deals.find(item => item.id === btn.dataset.dealReview);
-        if (!d) return;
-        const offerHref = safeUrl(d.url) || `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
-        openDetailDialog({
-          kicker: `${d.category} · ${t.statuses[d.status] || d.status} · ${d.price}`,
-          title: d.name,
-          bodyHtml: `
-            <p class="t-micro t-mono dialog-spec-box">${esc(d.specs)}</p>
-            <p class="t-body"><strong>${esc(t.prosPrefix)}</strong> ${esc(d.pros)}</p>
-            <p class="t-body"><strong>${esc(t.consPrefix)}</strong> ${esc(d.cons)}</p>
-            <p class="t-body"><strong>${esc(t.verdictPrefix)}</strong> ${esc(d.verdict)}</p>
-          `,
-          footHtml: `
-            <span class="t-micro t-mono fw-600">${esc(d.price)}</span>
-            <a class="btn-primary btn-sm t-micro" href="${esc(offerHref)}" target="_blank" rel="noopener noreferrer"><span>${esc(t.offerBtn)}</span></a>
-          `
-        });
-      });
+      btn.addEventListener("click", () => openDealComparisonDialog(btn.dataset.dealReview));
     });
 
     grid.querySelectorAll("[data-deal-del]").forEach(btn => {
@@ -5959,12 +7091,54 @@ const APP = (() => {
     }
   }
 
+  async function hydrateDealsFromApi() {
+    try {
+      const res = await fetch("/api/deals");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.deals) || data.deals.length === 0) return;
+      state.deals = data.deals.map(d => ({
+        id: d.id,
+        name: d.name,
+        category: d.category,
+        conditionScope: d.condition_scope || "used",
+        status: d.status || "pesquisando",
+        targetPrice: d.target_price,
+        specs: d.specs || "—",
+        pros: d.pros || "—",
+        cons: d.cons || "—",
+        verdict: d.verdict || "—",
+        offers: (d.offers || []).map(o => ({
+          id: o.id,
+          platform: o.platform,
+          url: o.url,
+          condition: o.condition || "used",
+          price: Number(o.current_price),
+          label: [o.label, o.shipping_info, o.location].filter(Boolean).join(" · "),
+          recordedAt: o.recorded_at || isoDateOffset(0)
+        })),
+        history: (d.history || []).map(h => ({
+          id: h.id,
+          date: h.recorded_at,
+          platform: h.platform,
+          condition: h.condition || "used",
+          price: Number(h.price),
+          note: h.note || ""
+        }))
+      }));
+      if (document.getElementById("deals-grid")) renderDeals();
+    } catch {
+      // Running standalone without Worker API — keep localStorage/defaultDeals
+    }
+  }
+
   function init() {
     document.documentElement.dataset.theme = state.theme;
     document.documentElement.classList.toggle("motion-on", state.motionOn);
     bindGlobalChromeEvents();
     initTrail();
     renderAll();
+    hydrateDealsFromApi();
     if (!state.github.autoSynced) {
       syncGitHubProfile(state.github.handle, { persist: false });
     }

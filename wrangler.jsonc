@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mycost",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  // Serves the built static portfolio (dist/) alongside /api/* routes
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  // Cloudflare D1 database (create with: cf d1 create / npx wrangler d1 create mycost-deals-db)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mycost-deals-db",
+      "database_id": "ce1606a6-212f-404a-ad53-c1cc6efe8613",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGIN": "*",
+    "PUBLIC_DEALS_CACHE_TTL": "300"
+  }
+}

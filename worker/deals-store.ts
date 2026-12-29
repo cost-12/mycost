@@ -1,0 +1,464 @@
+import type { Env } from "./env.d.ts";
+import { detectPlatform, normalizePublicUrl } from "./link-parser.ts";
+import type {
+  CreateOfferInput,
+  CreateProductInput,
+  CreateSnapshotInput,
+  CuratedDealDTO,
+  CuratedProductRow,
+  PriceSnapshotRow,
+  ProductOfferRow,
+  UpdateOfferInput,
+  UpdateProductInput,
+} from "./types.ts";
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Lists curated products joined with their multi-platform offers and historical price snapshots.
+ */
+export async function listCuratedDeals(
+  env: Env,
+  options: { includeUnfeatured?: boolean } = {}
+): Promise<CuratedDealDTO[]> {
+  const sql = options.includeUnfeatured
+    ? "SELECT * FROM curated_products ORDER BY updated_at DESC"
+    : "SELECT * FROM curated_products WHERE is_featured = 1 AND status != 'arquivado' ORDER BY updated_at DESC";
+
+  const { results: products } = await env.DB.prepare(sql).all<CuratedProductRow>();
+  if (products.length === 0) return [];
+
+  const ids = products.map((p) => p.id);
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const [offersRes, snapshotsRes] = await Promise.all([
+    env.DB.prepare(
+      `SELECT * FROM product_offers
+       WHERE product_id IN (${placeholders}) AND is_active = 1
+       ORDER BY current_price ASC, updated_at DESC`
+    )
+      .bind(...ids)
+      .all<ProductOfferRow>(),
+    env.DB.prepare(
+      `SELECT * FROM price_snapshots
+       WHERE product_id IN (${placeholders})
+       ORDER BY recorded_at ASC, created_at ASC`
+    )
+      .bind(...ids)
+      .all<PriceSnapshotRow>(),
+  ]);
+
+  const offersByProduct = new Map<string, ProductOfferRow[]>();
+  for (const offer of offersRes.results) {
+    const list = offersByProduct.get(offer.product_id) ?? [];
+    list.push(offer);
+    offersByProduct.set(offer.product_id, list);
+  }
+
+  const historyByProduct = new Map<string, PriceSnapshotRow[]>();
+  for (const snap of snapshotsRes.results) {
+    const list = historyByProduct.get(snap.product_id) ?? [];
+    list.push(snap);
+    historyByProduct.set(snap.product_id, list);
+  }
+
+  return products.map((p) => {
+    const offers = offersByProduct.get(p.id) ?? [];
+    const history = historyByProduct.get(p.id) ?? [];
+
+    const offerPrices = offers.map((o) => o.current_price).filter((v) => v > 0);
+    const historyPrices = history.map((h) => h.price).filter((v) => v > 0);
+
+    const bestPrice = offerPrices.length > 0 ? Math.min(...offerPrices) : null;
+    const maxPrice = offerPrices.length > 0 ? Math.max(...offerPrices) : null;
+    const lowestHistory = historyPrices.length > 0 ? Math.min(...historyPrices) : bestPrice;
+    const highestHistory = historyPrices.length > 0 ? Math.max(...historyPrices) : maxPrice;
+    const avgHistory =
+      historyPrices.length > 0
+        ? Number((historyPrices.reduce((acc, v) => acc + v, 0) / historyPrices.length).toFixed(2))
+        : null;
+
+    const savingsVsMaxPct =
+      bestPrice !== null && maxPrice !== null && maxPrice > bestPrice
+        ? Math.round(((maxPrice - bestPrice) / maxPrice) * 100)
+        : 0;
+
+    const belowTarget =
+      bestPrice !== null && p.target_price !== null && bestPrice <= p.target_price;
+
+    const uniquePlatforms = new Set(offers.map((o) => o.platform));
+
+    return {
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      condition_scope: p.condition_scope,
+      status: p.status,
+      target_price: p.target_price,
+      specs: p.specs,
+      pros: p.pros,
+      cons: p.cons,
+      verdict: p.verdict,
+      image_url: p.image_url,
+      is_featured: p.is_featured === 1,
+      created_at: p.created_at,
+      updated_at: p.updated_at,
+      offers,
+      history,
+      stats: {
+        best_price: bestPrice,
+        max_price: maxPrice,
+        lowest_history_price: lowestHistory,
+        highest_history_price: highestHistory,
+        avg_history_price: avgHistory,
+        savings_vs_max_pct: savingsVsMaxPct,
+        below_target: belowTarget,
+        platform_count: uniquePlatforms.size,
+      },
+    };
+  });
+}
+
+export async function createCuratedProduct(
+  input: CreateProductInput,
+  env: Env
+): Promise<CuratedDealDTO> {
+  const productId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  const statements = [];
+
+  statements.push(
+    env.DB.prepare(
+      `INSERT INTO curated_products (
+        id, name, category, condition_scope, status, target_price,
+        specs, pros, cons, verdict, image_url, is_featured, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      productId,
+      input.name.trim(),
+      input.category,
+      input.condition_scope ?? "used",
+      input.status ?? "pesquisando",
+      input.target_price ?? null,
+      input.specs?.trim() || null,
+      input.pros?.trim() || null,
+      input.cons?.trim() || null,
+      input.verdict?.trim() || null,
+      input.image_url?.trim() || null,
+      input.is_featured === false ? 0 : 1,
+      nowIso,
+      nowIso
+    )
+  );
+
+  // Insert initial offers + corresponding snapshot points
+  for (const rawOffer of input.offers || []) {
+    const parsedUrl = normalizePublicUrl(rawOffer.url);
+    const detected = detectPlatform(parsedUrl);
+    const platform = rawOffer.platform?.trim() || detected.platform;
+    const condition = rawOffer.condition ?? detected.suggestedCondition;
+    const offerId = crypto.randomUUID();
+    const recDate = rawOffer.recorded_at || todayIsoDate();
+
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO product_offers (
+          id, product_id, platform, url, label, condition, current_price,
+          original_price, shipping_info, location, is_active, recorded_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+      ).bind(
+        offerId,
+        productId,
+        platform,
+        parsedUrl.toString(),
+        rawOffer.label?.trim() || null,
+        condition,
+        rawOffer.current_price,
+        rawOffer.original_price ?? null,
+        rawOffer.shipping_info?.trim() || null,
+        rawOffer.location?.trim() || null,
+        recDate,
+        nowIso,
+        nowIso
+      )
+    );
+
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO price_snapshots (
+          id, product_id, offer_id, platform, condition, price, recorded_at, note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        crypto.randomUUID(),
+        productId,
+        offerId,
+        platform,
+        condition,
+        rawOffer.current_price,
+        recDate,
+        rawOffer.label?.trim() || `Registro inicial (${platform})`,
+        nowIso
+      )
+    );
+  }
+
+  // Insert any additional historical snapshots across earlier periods
+  for (const snap of input.history || []) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO price_snapshots (
+          id, product_id, offer_id, platform, condition, price, recorded_at, note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        crypto.randomUUID(),
+        productId,
+        snap.offer_id ?? null,
+        snap.platform.trim(),
+        snap.condition ?? "used",
+        snap.price,
+        snap.recorded_at,
+        snap.note?.trim() || null,
+        nowIso
+      )
+    );
+  }
+
+  await env.DB.batch(statements);
+
+  const all = await listCuratedDeals(env, { includeUnfeatured: true });
+  const created = all.find((d) => d.id === productId);
+  if (!created) throw new Error("Falha ao carregar produto recém-criado.");
+  return created;
+}
+
+export async function updateCuratedProduct(
+  id: string,
+  patch: UpdateProductInput,
+  env: Env
+): Promise<CuratedProductRow | null> {
+  const existing = await env.DB.prepare("SELECT * FROM curated_products WHERE id = ?")
+    .bind(id)
+    .first<CuratedProductRow>();
+  if (!existing) return null;
+
+  const nowIso = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE curated_products
+     SET name = ?, category = ?, condition_scope = ?, status = ?, target_price = ?,
+         specs = ?, pros = ?, cons = ?, verdict = ?, image_url = ?, is_featured = ?, updated_at = ?
+     WHERE id = ?`
+  )
+    .bind(
+      patch.name?.trim() || existing.name,
+      patch.category ?? existing.category,
+      patch.condition_scope ?? existing.condition_scope,
+      patch.status ?? existing.status,
+      patch.target_price !== undefined ? patch.target_price : existing.target_price,
+      patch.specs !== undefined ? patch.specs : existing.specs,
+      patch.pros !== undefined ? patch.pros : existing.pros,
+      patch.cons !== undefined ? patch.cons : existing.cons,
+      patch.verdict !== undefined ? patch.verdict : existing.verdict,
+      patch.image_url !== undefined ? patch.image_url : existing.image_url,
+      patch.is_featured !== undefined ? (patch.is_featured ? 1 : 0) : existing.is_featured,
+      nowIso,
+      id
+    )
+    .run();
+
+  return env.DB.prepare("SELECT * FROM curated_products WHERE id = ?")
+    .bind(id)
+    .first<CuratedProductRow>();
+}
+
+export async function deleteCuratedProduct(id: string, env: Env): Promise<boolean> {
+  const res = await env.DB.prepare("DELETE FROM curated_products WHERE id = ?").bind(id).run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+export async function addOfferToProduct(
+  productId: string,
+  input: CreateOfferInput,
+  env: Env
+): Promise<ProductOfferRow> {
+  const exists = await env.DB.prepare("SELECT id FROM curated_products WHERE id = ?")
+    .bind(productId)
+    .first<{ id: string }>();
+  if (!exists) throw new Error("Produto não encontrado.");
+
+  const parsedUrl = normalizePublicUrl(input.url);
+  const detected = detectPlatform(parsedUrl);
+  const platform = input.platform?.trim() || detected.platform;
+  const condition = input.condition ?? detected.suggestedCondition;
+  const offerId = crypto.randomUUID();
+  const recDate = input.recorded_at || todayIsoDate();
+  const nowIso = new Date().toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO product_offers (
+        id, product_id, platform, url, label, condition, current_price,
+        original_price, shipping_info, location, is_active, recorded_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+    ).bind(
+      offerId,
+      productId,
+      platform,
+      parsedUrl.toString(),
+      input.label?.trim() || null,
+      condition,
+      input.current_price,
+      input.original_price ?? null,
+      input.shipping_info?.trim() || null,
+      input.location?.trim() || null,
+      recDate,
+      nowIso,
+      nowIso
+    ),
+    env.DB.prepare(
+      `INSERT INTO price_snapshots (
+        id, product_id, offer_id, platform, condition, price, recorded_at, note, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      crypto.randomUUID(),
+      productId,
+      offerId,
+      platform,
+      condition,
+      input.current_price,
+      recDate,
+      input.label?.trim() || `Oferta adicionada (${platform})`,
+      nowIso
+    ),
+    env.DB.prepare("UPDATE curated_products SET updated_at = ? WHERE id = ?").bind(nowIso, productId),
+  ]);
+
+  const row = await env.DB.prepare("SELECT * FROM product_offers WHERE id = ?")
+    .bind(offerId)
+    .first<ProductOfferRow>();
+  if (!row) throw new Error("Erro ao recuperar oferta criada.");
+  return row;
+}
+
+export async function updateOffer(
+  offerId: string,
+  patch: UpdateOfferInput,
+  env: Env
+): Promise<ProductOfferRow | null> {
+  const existing = await env.DB.prepare("SELECT * FROM product_offers WHERE id = ?")
+    .bind(offerId)
+    .first<ProductOfferRow>();
+  if (!existing) return null;
+
+  const nowIso = new Date().toISOString();
+  const nextUrl = patch.url ? normalizePublicUrl(patch.url).toString() : existing.url;
+  const nextPlatform = patch.platform?.trim() || existing.platform;
+  const nextCondition = patch.condition ?? existing.condition;
+  const nextPrice = patch.current_price ?? existing.current_price;
+  const nextDate = patch.recorded_at || todayIsoDate();
+
+  const statements = [
+    env.DB.prepare(
+      `UPDATE product_offers
+       SET platform = ?, url = ?, label = ?, condition = ?, current_price = ?,
+           original_price = ?, shipping_info = ?, location = ?, is_active = ?,
+           recorded_at = ?, updated_at = ?
+       WHERE id = ?`
+    ).bind(
+      nextPlatform,
+      nextUrl,
+      patch.label !== undefined ? patch.label : existing.label,
+      nextCondition,
+      nextPrice,
+      patch.original_price !== undefined ? patch.original_price : existing.original_price,
+      patch.shipping_info !== undefined ? patch.shipping_info : existing.shipping_info,
+      patch.location !== undefined ? patch.location : existing.location,
+      patch.is_active !== undefined ? (patch.is_active ? 1 : 0) : existing.is_active,
+      nextDate,
+      nowIso,
+      offerId
+    ),
+    env.DB.prepare("UPDATE curated_products SET updated_at = ? WHERE id = ?").bind(
+      nowIso,
+      existing.product_id
+    ),
+  ];
+
+  // Auto-log a historical snapshot whenever the price changes
+  if (patch.current_price !== undefined && patch.current_price !== existing.current_price) {
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO price_snapshots (
+          id, product_id, offer_id, platform, condition, price, recorded_at, note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        crypto.randomUUID(),
+        existing.product_id,
+        offerId,
+        nextPlatform,
+        nextCondition,
+        nextPrice,
+        nextDate,
+        patch.snapshot_note?.trim() || `Atualização de preço (${nextPlatform})`,
+        nowIso
+      )
+    );
+  }
+
+  await env.DB.batch(statements);
+  return env.DB.prepare("SELECT * FROM product_offers WHERE id = ?")
+    .bind(offerId)
+    .first<ProductOfferRow>();
+}
+
+export async function deleteOffer(offerId: string, env: Env): Promise<boolean> {
+  const res = await env.DB.prepare("DELETE FROM product_offers WHERE id = ?").bind(offerId).run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+export async function addPriceSnapshot(
+  productId: string,
+  input: CreateSnapshotInput,
+  env: Env
+): Promise<PriceSnapshotRow> {
+  const exists = await env.DB.prepare("SELECT id FROM curated_products WHERE id = ?")
+    .bind(productId)
+    .first<{ id: string }>();
+  if (!exists) throw new Error("Produto não encontrado.");
+
+  const snapshotId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO price_snapshots (
+        id, product_id, offer_id, platform, condition, price, recorded_at, note, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      snapshotId,
+      productId,
+      input.offer_id ?? null,
+      input.platform.trim(),
+      input.condition ?? "used",
+      input.price,
+      input.recorded_at,
+      input.note?.trim() || null,
+      nowIso
+    ),
+    env.DB.prepare("UPDATE curated_products SET updated_at = ? WHERE id = ?").bind(nowIso, productId),
+  ]);
+
+  const row = await env.DB.prepare("SELECT * FROM price_snapshots WHERE id = ?")
+    .bind(snapshotId)
+    .first<PriceSnapshotRow>();
+  if (!row) throw new Error("Erro ao recuperar snapshot de preço.");
+  return row;
+}
+
+export async function deletePriceSnapshot(snapshotId: string, env: Env): Promise<boolean> {
+  const res = await env.DB.prepare("DELETE FROM price_snapshots WHERE id = ?")
+    .bind(snapshotId)
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}

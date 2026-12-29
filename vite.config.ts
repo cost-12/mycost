@@ -11,9 +11,13 @@ const WRAPPER_META_FILES = new Set([
   'bun.lock',
   'bun.lockb',
   'tsconfig.json',
+  'tsconfig.worker.json',
   'metadata.json',
   'vite.config.ts',
   'vite.config.mjs',
+  'wrangler.jsonc',
+  'wrangler.toml',
+  'README.md',
 ]);
 
 const SKIP_DIRS = new Set([
@@ -24,6 +28,8 @@ const SKIP_DIRS = new Set([
   '.aistudio',
   '.build-outputs',
   'public',
+  'worker',
+  'migrations',
 ]);
 
 function discoverHtmlInputs(

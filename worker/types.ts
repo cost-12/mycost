@@ -1,0 +1,193 @@
+export const DEAL_CATEGORIES = [
+  "Monitores",
+  "Consoles",
+  "Laptops",
+  "Smartphones",
+  "PC & Hardware",
+  "Periféricos",
+  "Mobile/Reposição",
+] as const;
+
+export type DealCategory = (typeof DEAL_CATEGORIES)[number];
+
+export const CONDITION_SCOPES = ["new", "used", "both"] as const;
+export type ConditionScope = (typeof CONDITION_SCOPES)[number];
+
+export const OFFER_CONDITIONS = ["new", "used", "refurbished"] as const;
+export type OfferCondition = (typeof OFFER_CONDITIONS)[number];
+
+export const DEAL_STATUSES = ["promocao", "pesquisando", "comprado", "arquivado"] as const;
+export type DealStatus = (typeof DEAL_STATUSES)[number];
+
+export interface CuratedProductRow {
+  id: string;
+  name: string;
+  category: DealCategory;
+  condition_scope: ConditionScope;
+  status: DealStatus;
+  target_price: number | null;
+  specs: string | null;
+  pros: string | null;
+  cons: string | null;
+  verdict: string | null;
+  image_url: string | null;
+  is_featured: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductOfferRow {
+  id: string;
+  product_id: string;
+  platform: string;
+  url: string;
+  label: string | null;
+  condition: OfferCondition;
+  current_price: number;
+  original_price: number | null;
+  shipping_info: string | null;
+  location: string | null;
+  is_active: number;
+  recorded_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PriceSnapshotRow {
+  id: string;
+  product_id: string;
+  offer_id: string | null;
+  platform: string;
+  condition: OfferCondition;
+  price: number;
+  recorded_at: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface CuratedDealStats {
+  best_price: number | null;
+  max_price: number | null;
+  lowest_history_price: number | null;
+  highest_history_price: number | null;
+  avg_history_price: number | null;
+  savings_vs_max_pct: number;
+  below_target: boolean;
+  platform_count: number;
+}
+
+export interface CuratedDealDTO {
+  id: string;
+  name: string;
+  category: DealCategory;
+  condition_scope: ConditionScope;
+  status: DealStatus;
+  target_price: number | null;
+  specs: string | null;
+  pros: string | null;
+  cons: string | null;
+  verdict: string | null;
+  image_url: string | null;
+  is_featured: boolean;
+  created_at: string;
+  updated_at: string;
+  offers: ProductOfferRow[];
+  history: PriceSnapshotRow[];
+  stats: CuratedDealStats;
+}
+
+export interface ParsedLinkMetadata {
+  url: string;
+  platform: string;
+  suggested_condition: OfferCondition;
+  title: string | null;
+  image_url: string | null;
+  price: number | null;
+  fetched_metadata: boolean;
+  note: string;
+}
+
+export interface CreateOfferInput {
+  platform?: string;
+  url: string;
+  label?: string;
+  condition?: OfferCondition;
+  current_price: number;
+  original_price?: number | null;
+  shipping_info?: string;
+  location?: string;
+  recorded_at?: string;
+}
+
+export interface CreateSnapshotInput {
+  offer_id?: string | null;
+  platform: string;
+  condition?: OfferCondition;
+  price: number;
+  recorded_at: string;
+  note?: string;
+}
+
+export interface CreateProductInput {
+  name: string;
+  category: DealCategory;
+  condition_scope?: ConditionScope;
+  status?: DealStatus;
+  target_price?: number | null;
+  specs?: string;
+  pros?: string;
+  cons?: string;
+  verdict?: string;
+  image_url?: string;
+  is_featured?: boolean;
+  offers?: CreateOfferInput[];
+  history?: CreateSnapshotInput[];
+}
+
+export interface UpdateProductInput {
+  name?: string;
+  category?: DealCategory;
+  condition_scope?: ConditionScope;
+  status?: DealStatus;
+  target_price?: number | null;
+  specs?: string | null;
+  pros?: string | null;
+  cons?: string | null;
+  verdict?: string | null;
+  image_url?: string | null;
+  is_featured?: boolean;
+}
+
+export interface UpdateOfferInput {
+  platform?: string;
+  url?: string;
+  label?: string | null;
+  condition?: OfferCondition;
+  current_price?: number;
+  original_price?: number | null;
+  shipping_info?: string | null;
+  location?: string | null;
+  is_active?: boolean;
+  recorded_at?: string;
+  snapshot_note?: string;
+}
+
+export function isValidCategory(val: unknown): val is DealCategory {
+  return typeof val === "string" && (DEAL_CATEGORIES as readonly string[]).includes(val);
+}
+
+export function isValidConditionScope(val: unknown): val is ConditionScope {
+  return typeof val === "string" && (CONDITION_SCOPES as readonly string[]).includes(val);
+}
+
+export function isValidOfferCondition(val: unknown): val is OfferCondition {
+  return typeof val === "string" && (OFFER_CONDITIONS as readonly string[]).includes(val);
+}
+
+export function isValidStatus(val: unknown): val is DealStatus {
+  return typeof val === "string" && (DEAL_STATUSES as readonly string[]).includes(val);
+}
+
+export function isIsoDate(val: unknown): val is string {
+  return typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val);
+}

@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment & local secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Build & Wrangler local state
+dist/
+.wrangler/
+
+# OS & Editor
+.DS_Store
+*.log

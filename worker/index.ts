@@ -1,0 +1,566 @@
+import type { Env, WorkerExecutionContext, WorkerExportedHandler } from "./env.d.ts";
+import {
+  APIFY_ACTORS,
+  extractSingleUrlViaApify,
+  isApifySupportedPlatform,
+  searchMarketplacesViaApify,
+  type ApifySupportedPlatform,
+} from "./apify-client.ts";
+import {
+  addOfferToProduct,
+  addPriceSnapshot,
+  createCuratedProduct,
+  deleteCuratedProduct,
+  deleteOffer,
+  deletePriceSnapshot,
+  listCuratedDeals,
+  updateCuratedProduct,
+  updateOffer,
+} from "./deals-store.ts";
+import { parsePublicLinkMetadata } from "./link-parser.ts";
+import {
+  buildCorsHeaders,
+  errorResponse,
+  jsonResponse,
+  logError,
+  logInfo,
+  verifyAdminRequest,
+} from "./security.ts";
+import {
+  isIsoDate,
+  isValidCategory,
+  isValidConditionScope,
+  isValidOfferCondition,
+  isValidStatus,
+  type CreateOfferInput,
+  type CreateProductInput,
+  type CreateSnapshotInput,
+  type UpdateOfferInput,
+  type UpdateProductInput,
+} from "./types.ts";
+
+const DEALS_CACHE_KEY_PATH = "/__cache/curated-deals-v1";
+
+async function invalidatePublicDealsCache(requestUrl: string): Promise<void> {
+  const edgeCache = caches.default;
+  if (!edgeCache) return;
+  const cacheUrl = new URL(DEALS_CACHE_KEY_PATH, requestUrl).toString();
+  await edgeCache.delete(new Request(cacheUrl, { method: "GET" }));
+}
+
+async function handlePublicDeals(
+  request: Request,
+  env: Env,
+  ctx: WorkerExecutionContext,
+  corsHeaders: Record<string, string>
+): Promise<Response> {
+  const ttl = Math.max(30, Number(env.PUBLIC_DEALS_CACHE_TTL || "300"));
+  const edgeCache = caches.default;
+  const cacheReq = new Request(new URL(DEALS_CACHE_KEY_PATH, request.url).toString(), {
+    method: "GET",
+  });
+
+  if (edgeCache) {
+    const cached = await edgeCache.match(cacheReq);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      for (const [k, v] of Object.entries(corsHeaders)) {
+        headers.set(k, v);
+      }
+      headers.set("X-Cache", "HIT");
+      return new Response(cached.body, { status: cached.status, headers });
+    }
+  }
+
+  const deals = await listCuratedDeals(env, { includeUnfeatured: false });
+  const response = jsonResponse(
+    {
+      deals,
+      count: deals.length,
+      generated_at: new Date().toISOString(),
+    },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": `public, max-age=${ttl}, s-maxage=${ttl * 2}, stale-while-revalidate=${ttl * 6}`,
+        "X-Cache": "MISS",
+      },
+    },
+    corsHeaders
+  );
+
+  if (edgeCache) {
+    ctx.waitUntil(edgeCache.put(cacheReq, response.clone()));
+  }
+
+  return response;
+}
+
+async function readJsonBody<T>(request: Request): Promise<T> {
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error("Header Content-Type deve ser application/json.");
+  }
+  return (await request.json()) as T;
+}
+
+export default {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: WorkerExecutionContext
+  ): Promise<Response> {
+    const url = new URL(request.url);
+    const { pathname } = url;
+    const method = request.method.toUpperCase();
+    const corsHeaders = buildCorsHeaders(request, env);
+
+    if (method === "OPTIONS" && pathname.startsWith("/api/")) {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    try {
+      // ======================================================================
+      // Health Check
+      // ======================================================================
+      if (pathname === "/api/health" && method === "GET") {
+        return jsonResponse(
+          { ok: true, service: "mycost-curated-deals", timestamp: new Date().toISOString() },
+          { headers: { "Cache-Control": "no-store" } },
+          corsHeaders
+        );
+      }
+
+      // ======================================================================
+      // Public Curated Deals Showcase (Multi-platform + Price History)
+      // ======================================================================
+      if (pathname === "/api/deals" && method === "GET") {
+        return handlePublicDeals(request, env, ctx, corsHeaders);
+      }
+
+      // ======================================================================
+      // Admin Curation API (Protected by ADMIN_SECRET)
+      // ======================================================================
+      if (pathname.startsWith("/api/admin/")) {
+        if (!(await verifyAdminRequest(request, env))) {
+          return errorResponse("Token administrativo inválido ou ausente.", 401, corsHeaders);
+        }
+
+        // GET /api/admin/capabilities — checks whether Apify extraction/search is configured
+        if (pathname === "/api/admin/capabilities" && method === "GET") {
+          return jsonResponse(
+            {
+              apify_enabled: Boolean(env.APIFY_API_TOKEN?.trim()),
+              apify_platforms: Object.keys(APIFY_ACTORS),
+              actors: APIFY_ACTORS,
+            },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // POST /api/admin/parse-link — detects platform, tries OG/JSON-LD, falls back to Apify Actor
+        if (pathname === "/api/admin/parse-link" && method === "POST") {
+          const body = await readJsonBody<{ url?: string; use_apify?: boolean }>(request);
+          if (!body.url || !body.url.trim()) {
+            return errorResponse("Campo 'url' é obrigatório.", 400, corsHeaders);
+          }
+
+          let metadata = await parsePublicLinkMetadata(body.url);
+          const shouldTryApify =
+            Boolean(env.APIFY_API_TOKEN?.trim()) &&
+            (body.use_apify === true || metadata.price === null);
+
+          if (shouldTryApify) {
+            try {
+              const apifyMeta = await extractSingleUrlViaApify(body.url, env);
+              if (apifyMeta) {
+                metadata = {
+                  ...metadata,
+                  ...apifyMeta,
+                  title: apifyMeta.title || metadata.title,
+                  image_url: apifyMeta.image_url || metadata.image_url,
+                  price: apifyMeta.price ?? metadata.price,
+                };
+              }
+            } catch (apifyErr) {
+              logError("apify_parse_fallback_failed", apifyErr, { platform: metadata.platform });
+            }
+          }
+
+          logInfo("admin_link_parsed", {
+            platform: metadata.platform,
+            fetched: metadata.fetched_metadata,
+            hasPrice: metadata.price !== null,
+          });
+          return jsonResponse(metadata, { headers: { "Cache-Control": "no-store" } }, corsHeaders);
+        }
+
+        // POST /api/admin/apify/search — searches OLX, Mercado Livre, Amazon BR, Shopee BR via Apify Actors
+        if (pathname === "/api/admin/apify/search" && method === "POST") {
+          if (!env.APIFY_API_TOKEN?.trim()) {
+            return errorResponse(
+              "APIFY_API_TOKEN não configurado no Worker. Cadastre via `npx wrangler secret put APIFY_API_TOKEN`.",
+              503,
+              corsHeaders
+            );
+          }
+
+          const body = await readJsonBody<{
+            query?: string;
+            platforms?: string[];
+            condition?: string;
+            state?: string;
+            max_per_platform?: number;
+            sort_by?: string;
+          }>(request);
+
+          const query = (body.query || "").trim();
+          if (!query) {
+            return errorResponse("Informe 'query' para buscar ofertas via Apify.", 400, corsHeaders);
+          }
+
+          const requestedPlatforms = Array.isArray(body.platforms)
+            ? body.platforms.filter(isApifySupportedPlatform)
+            : (["OLX", "Mercado Livre"] as ApifySupportedPlatform[]);
+
+          if (requestedPlatforms.length === 0) {
+            return errorResponse(
+              `Informe ao menos uma plataforma suportada: ${Object.keys(APIFY_ACTORS).join(", ")}.`,
+              400,
+              corsHeaders
+            );
+          }
+
+          const condition =
+            body.condition === "new" || body.condition === "used" ? body.condition : "any";
+          const sortBy = body.sort_by === "relevance" ? "relevance" : "price_asc";
+
+          const result = await searchMarketplacesViaApify(
+            {
+              query,
+              platforms: requestedPlatforms,
+              condition,
+              state: body.state,
+              maxPerPlatform: body.max_per_platform,
+              sortBy,
+            },
+            env
+          );
+
+          return jsonResponse(
+            {
+              query,
+              platforms: requestedPlatforms,
+              count: result.results.length,
+              results: result.results,
+              errors: result.errors,
+            },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // POST /api/admin/products/:id/refresh-apify — updates prices for active offers via Apify
+        const refreshMatch = pathname.match(/^\/api\/admin\/products\/([a-zA-Z0-9-]+)\/refresh-apify$/);
+        if (refreshMatch && method === "POST") {
+          if (!env.APIFY_API_TOKEN?.trim()) {
+            return errorResponse("APIFY_API_TOKEN não configurado no Worker.", 503, corsHeaders);
+          }
+
+          const productId = refreshMatch[1];
+          const allDeals = await listCuratedDeals(env, { includeUnfeatured: true });
+          const target = allDeals.find((d) => d.id === productId);
+          if (!target) {
+            return errorResponse("Produto não encontrado.", 404, corsHeaders);
+          }
+
+          let updatedOffers = 0;
+          const errors: Array<{ offer_id: string; platform: string; reason: string }> = [];
+
+          for (const offer of target.offers) {
+            if (!isApifySupportedPlatform(offer.platform)) continue;
+            try {
+              const meta = await extractSingleUrlViaApify(offer.url, env);
+              if (meta && meta.price !== null && meta.price > 0) {
+                await updateOffer(
+                  offer.id,
+                  {
+                    current_price: meta.price,
+                    snapshot_note: `Atualizado via Apify (${offer.platform})`,
+                  },
+                  env
+                );
+                updatedOffers++;
+              }
+            } catch (err) {
+              errors.push({
+                offer_id: offer.id,
+                platform: offer.platform,
+                reason: err instanceof Error ? err.message : String(err),
+              });
+            }
+          }
+
+          ctx.waitUntil(invalidatePublicDealsCache(request.url));
+          return jsonResponse(
+            {
+              product_id: productId,
+              checked_offers: target.offers.length,
+              updated_offers: updatedOffers,
+              errors,
+            },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // GET /api/admin/deals — lists all curated products including hidden/archived
+        if (pathname === "/api/admin/deals" && method === "GET") {
+          const deals = await listCuratedDeals(env, { includeUnfeatured: true });
+          return jsonResponse(
+            { deals, count: deals.length },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // POST /api/admin/products — creates a canonical product with optional offers & history
+        if (pathname === "/api/admin/products" && method === "POST") {
+          const body = await readJsonBody<Partial<CreateProductInput>>(request);
+          if (!body.name || !body.name.trim()) {
+            return errorResponse("Nome do produto é obrigatório.", 400, corsHeaders);
+          }
+          if (!isValidCategory(body.category)) {
+            return errorResponse("Categoria inválida.", 400, corsHeaders);
+          }
+          if (body.condition_scope !== undefined && !isValidConditionScope(body.condition_scope)) {
+            return errorResponse("condition_scope inválido (use new, used ou both).", 400, corsHeaders);
+          }
+          if (body.status !== undefined && !isValidStatus(body.status)) {
+            return errorResponse("Status inválido.", 400, corsHeaders);
+          }
+
+          const created = await createCuratedProduct(
+            {
+              name: body.name,
+              category: body.category,
+              condition_scope: body.condition_scope,
+              status: body.status,
+              target_price: body.target_price ? Number(body.target_price) : null,
+              specs: body.specs,
+              pros: body.pros,
+              cons: body.cons,
+              verdict: body.verdict,
+              image_url: body.image_url,
+              is_featured: body.is_featured,
+              offers: body.offers,
+              history: body.history,
+            },
+            env
+          );
+
+          ctx.waitUntil(invalidatePublicDealsCache(request.url));
+          return jsonResponse(
+            { deal: created },
+            { status: 201, headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // PATCH / DELETE /api/admin/products/:id
+        const productMatch = pathname.match(/^\/api\/admin\/products\/([a-zA-Z0-9-]+)$/);
+        if (productMatch) {
+          const productId = productMatch[1];
+
+          if (method === "PATCH") {
+            const body = await readJsonBody<Partial<UpdateProductInput>>(request);
+            if (body.category !== undefined && !isValidCategory(body.category)) {
+              return errorResponse("Categoria inválida.", 400, corsHeaders);
+            }
+            if (body.condition_scope !== undefined && !isValidConditionScope(body.condition_scope)) {
+              return errorResponse("condition_scope inválido.", 400, corsHeaders);
+            }
+            if (body.status !== undefined && !isValidStatus(body.status)) {
+              return errorResponse("Status inválido.", 400, corsHeaders);
+            }
+
+            const updated = await updateCuratedProduct(productId, body, env);
+            if (!updated) return errorResponse("Produto não encontrado.", 404, corsHeaders);
+            ctx.waitUntil(invalidatePublicDealsCache(request.url));
+            return jsonResponse(
+              { product: updated },
+              { headers: { "Cache-Control": "no-store" } },
+              corsHeaders
+            );
+          }
+
+          if (method === "DELETE") {
+            const ok = await deleteCuratedProduct(productId, env);
+            if (!ok) return errorResponse("Produto não encontrado.", 404, corsHeaders);
+            ctx.waitUntil(invalidatePublicDealsCache(request.url));
+            return jsonResponse(
+              { deleted: true, id: productId },
+              { headers: { "Cache-Control": "no-store" } },
+              corsHeaders
+            );
+          }
+        }
+
+        // POST /api/admin/products/:id/offers — attach a new platform link to compare
+        const productOffersMatch = pathname.match(/^\/api\/admin\/products\/([a-zA-Z0-9-]+)\/offers$/);
+        if (productOffersMatch && method === "POST") {
+          const productId = productOffersMatch[1];
+          const body = await readJsonBody<Partial<CreateOfferInput>>(request);
+          if (!body.url || !body.url.trim()) {
+            return errorResponse("URL da oferta é obrigatória.", 400, corsHeaders);
+          }
+          const price = Number(body.current_price);
+          if (!Number.isFinite(price) || price < 0) {
+            return errorResponse("current_price inválido.", 400, corsHeaders);
+          }
+          if (body.condition !== undefined && !isValidOfferCondition(body.condition)) {
+            return errorResponse("Condição inválida (new, used, refurbished).", 400, corsHeaders);
+          }
+          if (body.recorded_at !== undefined && !isIsoDate(body.recorded_at)) {
+            return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
+          }
+
+          const offer = await addOfferToProduct(
+            productId,
+            {
+              platform: body.platform,
+              url: body.url,
+              label: body.label,
+              condition: body.condition,
+              current_price: price,
+              original_price: body.original_price ? Number(body.original_price) : null,
+              shipping_info: body.shipping_info,
+              location: body.location,
+              recorded_at: body.recorded_at,
+            },
+            env
+          );
+
+          ctx.waitUntil(invalidatePublicDealsCache(request.url));
+          return jsonResponse(
+            { offer },
+            { status: 201, headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // PATCH / DELETE /api/admin/offers/:id
+        const offerMatch = pathname.match(/^\/api\/admin\/offers\/([a-zA-Z0-9-]+)$/);
+        if (offerMatch) {
+          const offerId = offerMatch[1];
+
+          if (method === "PATCH") {
+            const body = await readJsonBody<Partial<UpdateOfferInput>>(request);
+            if (body.condition !== undefined && !isValidOfferCondition(body.condition)) {
+              return errorResponse("Condição inválida.", 400, corsHeaders);
+            }
+            if (body.recorded_at !== undefined && !isIsoDate(body.recorded_at)) {
+              return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
+            }
+            const updated = await updateOffer(offerId, body, env);
+            if (!updated) return errorResponse("Oferta não encontrada.", 404, corsHeaders);
+            ctx.waitUntil(invalidatePublicDealsCache(request.url));
+            return jsonResponse(
+              { offer: updated },
+              { headers: { "Cache-Control": "no-store" } },
+              corsHeaders
+            );
+          }
+
+          if (method === "DELETE") {
+            const ok = await deleteOffer(offerId, env);
+            if (!ok) return errorResponse("Oferta não encontrada.", 404, corsHeaders);
+            ctx.waitUntil(invalidatePublicDealsCache(request.url));
+            return jsonResponse(
+              { deleted: true, id: offerId },
+              { headers: { "Cache-Control": "no-store" } },
+              corsHeaders
+            );
+          }
+        }
+
+        // POST /api/admin/products/:id/snapshots — record historical price for any period
+        const productSnapMatch = pathname.match(/^\/api\/admin\/products\/([a-zA-Z0-9-]+)\/snapshots$/);
+        if (productSnapMatch && method === "POST") {
+          const productId = productSnapMatch[1];
+          const body = await readJsonBody<Partial<CreateSnapshotInput>>(request);
+          const price = Number(body.price);
+          if (!body.platform || !body.platform.trim()) {
+            return errorResponse("Plataforma é obrigatória no registro histórico.", 400, corsHeaders);
+          }
+          if (!Number.isFinite(price) || price < 0) {
+            return errorResponse("Preço inválido.", 400, corsHeaders);
+          }
+          if (!isIsoDate(body.recorded_at)) {
+            return errorResponse("Data/período (recorded_at) deve estar no formato YYYY-MM-DD.", 400, corsHeaders);
+          }
+          if (body.condition !== undefined && !isValidOfferCondition(body.condition)) {
+            return errorResponse("Condição inválida.", 400, corsHeaders);
+          }
+
+          const snapshot = await addPriceSnapshot(
+            productId,
+            {
+              offer_id: body.offer_id ?? null,
+              platform: body.platform,
+              condition: body.condition,
+              price,
+              recorded_at: body.recorded_at,
+              note: body.note,
+            },
+            env
+          );
+
+          ctx.waitUntil(invalidatePublicDealsCache(request.url));
+          return jsonResponse(
+            { snapshot },
+            { status: 201, headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // DELETE /api/admin/snapshots/:id
+        const snapMatch = pathname.match(/^\/api\/admin\/snapshots\/([a-zA-Z0-9-]+)$/);
+        if (snapMatch && method === "DELETE") {
+          const ok = await deletePriceSnapshot(snapMatch[1], env);
+          if (!ok) return errorResponse("Registro histórico não encontrado.", 404, corsHeaders);
+          ctx.waitUntil(invalidatePublicDealsCache(request.url));
+          return jsonResponse(
+            { deleted: true, id: snapMatch[1] },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        return errorResponse("Rota administrativa não encontrada.", 404, corsHeaders);
+      }
+
+      if (pathname.startsWith("/api/")) {
+        return errorResponse("Endpoint não encontrado.", 404, corsHeaders);
+      }
+
+      if (env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
+
+      return errorResponse("Recurso não encontrado.", 404, corsHeaders);
+    } catch (error) {
+      logError("worker_unhandled_error", error, { pathname, method });
+      const message = error instanceof Error ? error.message : "Erro interno no servidor.";
+      const status =
+        message.includes("não encontrado") ||
+        message.includes("obrigatóri") ||
+        message.includes("inválido") ||
+        message.includes("permitid")
+          ? 400
+          : 500;
+      return errorResponse(message, status, corsHeaders);
+    }
+  },
+} satisfies WorkerExportedHandler<Env>;
