@@ -1657,6 +1657,88 @@ html:not(.motion-on) .btn-primary:hover::before {
   margin-top: 4px;
 }
 
+.deal-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: var(--s2);
+}
+
+.deal-thumb {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  object-fit: contain;
+  background-color: #FFFFFF;
+  border: 1px solid rgba(10, 10, 10, 0.22);
+  padding: 4px;
+}
+
+.deal-title-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.24;
+}
+
+.deal-specs-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.deal-chip-near {
+  background-color: #FFF3CD;
+  color: var(--ink);
+}
+
+.deal-spread-track {
+  position: relative;
+  height: 10px;
+  margin-block: 10px 8px;
+  border: 1px solid rgba(10, 10, 10, 0.24);
+  background-color: rgba(10, 10, 10, 0.06);
+}
+
+.deal-spread-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: var(--blue);
+}
+
+.deal-spread-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  background-color: var(--pink);
+  transform: translateX(-50%);
+}
+
+.deal-admin-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.deal-admin-bar[hidden] {
+  display: none;
+}
+
+.status-label-static {
+  cursor: default;
+}
+
 .deal-verdict-box {
   padding-top: var(--s3);
   border-top: 1px solid rgba(10, 10, 10, 0.16);
@@ -2961,6 +3043,43 @@ html[data-theme="liquid"] .deal-chip-target {
   color: #F5D0FE;
 }
 
+html[data-theme="liquid"] .deal-chip-near {
+  border-color: rgba(245, 183, 0, 0.42);
+  background: rgba(245, 183, 0, 0.14);
+  color: #FDE68A;
+}
+
+html[data-theme="liquid"] .deal-thumb {
+  border-radius: var(--r-sm);
+  border-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.96);
+}
+
+html[data-theme="liquid"] .deal-spread-track {
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="liquid"] .deal-spread-fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10B981, #00F0FF, #6366F1);
+}
+
+html[data-theme="liquid"] .deal-spread-marker {
+  background-color: #D946EF;
+  box-shadow: 0 0 8px rgba(217, 70, 239, 0.85);
+}
+
+html[data-theme="liquid"] .deal-admin-bar {
+  border-radius: var(--r-md);
+  border-color: var(--lq-border-strong);
+  background: var(--lq-glass-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--lq-fg);
+}
+
 html[data-theme="liquid"] .deal-offers-box,
 html[data-theme="liquid"] .deal-modal-section {
   border-top-color: rgba(255, 255, 255, 0.10);
@@ -4219,6 +4338,11 @@ const APP = (() => {
     dealsQuery: "",
     dealsFormOpen: false,
     dealsDraftOffers: [],
+    dealsAdminUnlocked: false,
+    dealsAdminPanelOpen: false,
+    dealsApiAvailable: false,
+    dealsApifyEnabled: false,
+    dealsAdminStatusMsg: "",
     cleanups: []
   };
 
@@ -4986,16 +5110,30 @@ const APP = (() => {
               <input type="search" class="text-input" id="deals-search" placeholder="${esc(t.deals.searchPlaceholder)}" value="${esc(state.dealsQuery)}" aria-label="${esc(t.deals.searchPlaceholder)}" style="width:260px;">
               <span class="t-micro t-mono fw-600" id="deals-count" aria-live="polite"></span>
             </div>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
-              <button type="button" class="btn-text t-micro u-anim" id="deals-reset-btn">${esc(t.deals.resetBtn)}</button>
-              <button type="button" class="btn-primary btn-sm t-micro" id="deals-toggle-form"><span>${esc(state.dealsFormOpen ? t.deals.hideForm : t.deals.addToggle)}</span></button>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+              <button type="button" class="btn-text t-micro u-anim" id="deals-reset-btn" ${state.dealsAdminUnlocked && !state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.resetBtn)}</button>
+              <button type="button" class="btn-primary btn-sm t-micro" id="deals-toggle-form" ${state.dealsAdminUnlocked ? "" : "hidden"}><span>${esc(state.dealsFormOpen ? t.deals.hideForm : t.deals.addToggle)}</span></button>
+              <button type="button" class="btn-outline btn-sm t-micro" id="deals-admin-toggle-btn">${state.dealsAdminUnlocked ? "Admin ativo ✓" : "Admin"}</button>
             </div>
           </div>
         </div>
 
         <div class="grid">
           <div class="col-full">
-            <form class="deals-form-panel" id="deals-form" ${state.dealsFormOpen ? "" : "hidden"} novalidate>
+            <div class="deal-admin-bar" id="deals-admin-bar" ${state.dealsAdminPanelOpen ? "" : "hidden"}>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;">
+                <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker (ou vazio em modo offline)" style="flex:1;min-width:220px;max-width:340px;">
+                <button type="button" class="btn-primary btn-sm t-micro" id="deal-check-worker-btn"><span>${state.dealsAdminUnlocked ? "Revalidar" : "Desbloquear Admin"}</span></button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-admin-logout-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>Sair</button>
+              </div>
+              <span class="t-micro t-muted" id="deal-worker-status" aria-live="polite">${esc(state.dealsAdminStatusMsg)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="col-full">
+            <form class="deals-form-panel" id="deals-form" ${state.dealsAdminUnlocked && state.dealsFormOpen ? "" : "hidden"} novalidate>
               <h3 class="t-h3">${esc(t.deals.formTitle)}</h3>
 
               <!-- Quick Link Paster / Multi-platform Builder -->
@@ -5040,16 +5178,10 @@ const APP = (() => {
                 </div>
                 <div class="deal-draft-list" id="deal-draft-links"></div>
 
-                <!-- Optional Apify + Cloudflare Worker D1 Assistant -->
+                <!-- Optional Apify Marketplace Search -->
                 <details style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(128,128,128,0.28);">
-                  <summary class="t-micro fw-600" style="cursor:pointer;">Buscar preços via Apify &amp; Sincronizar Worker D1 (OLX · Mercado Livre · Amazon · Shopee)</summary>
+                  <summary class="t-micro fw-600" style="cursor:pointer;">Buscar ofertas via Apify (OLX · Mercado Livre · Amazon · Shopee)</summary>
                   <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
-                    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                      <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Cloudflare Worker (salvo só nesta aba)" style="flex:1;min-width:220px;">
-                      <button type="button" class="btn-outline btn-sm t-micro" id="deal-check-worker-btn">Conectar Worker</button>
-                      <span class="t-micro t-muted" id="deal-worker-status" aria-live="polite"></span>
-                    </div>
-
                     <div class="deal-inline-grid">
                       <input class="text-input t-micro" id="apify-search-q" type="search" placeholder="Ex.: Nintendo Switch OLED, ThinkPad T14, RX 6600">
                       <select class="select-input t-micro" id="apify-search-cond">
@@ -5102,6 +5234,10 @@ const APP = (() => {
                   <input class="text-input" id="deal-specs" type="text" placeholder="${esc(t.deals.specsPlaceholder)}">
                 </div>
                 <div class="field-group">
+                  <label class="t-micro fw-600" for="deal-image">URL da foto (opcional / auto Apify)</label>
+                  <input class="text-input" id="deal-image" type="url" placeholder="https://...">
+                </div>
+                <div class="field-group">
                   <label class="t-micro fw-600" for="deal-pros">${esc(t.deals.prosLabel)}</label>
                   <input class="text-input" id="deal-pros" type="text">
                 </div>
@@ -5111,7 +5247,7 @@ const APP = (() => {
                 </div>
                 <div class="field-group" style="grid-column:1 / -1;">
                   <label class="t-micro fw-600" for="deal-verdict">${esc(t.deals.verdictLabel)}</label>
-                  <input class="text-input" id="deal-verdict" type="text">
+                  <input class="text-input" id="deal-verdict" type="text" placeholder="Opcional — exibido em destaque no card">
                 </div>
               </div>
               <div style="margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
@@ -6184,6 +6320,88 @@ const APP = (() => {
   /* ==========================================================================
      9. DEALS, MULTI-PLATFORM COMPARISON & HISTORICAL PERIOD TRACKER
      ========================================================================== */
+  const GENERIC_PLACEHOLDERS = new Set([
+    "—",
+    "Item acompanhado na curadoria multi-plataforma.",
+    "Comparado entre plataformas na curadoria manual.",
+    "Conferir frete, reputação e estado do anúncio."
+  ]);
+
+  const TECH_ACRONYMS_CLIENT = {
+    "5g": "5G", "4g": "4G", "nfc": "NFC", "oled": "OLED", "amoled": "AMOLED",
+    "ips": "IPS", "va": "VA", "lcd": "LCD", "led": "LED", "hd": "HD", "fhd": "FHD",
+    "qhd": "QHD", "4k": "4K", "hdr": "HDR", "ram": "RAM", "ssd": "SSD", "nvme": "NVMe",
+    "hdd": "HDD", "usb": "USB", "usbc": "USB-C", "hdmi": "HDMI", "wifi": "Wi-Fi",
+    "rgb": "RGB", "hz": "Hz", "gb": "GB", "tb": "TB", "mp": "MP", "mah": "mAh",
+    "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU", "rtx": "RTX", "rx": "RX",
+    "pc": "PC", "ps5": "PS5", "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL",
+    "iphone": "iPhone", "ipad": "iPad", "macbook": "MacBook", "thinkpad": "ThinkPad",
+    "ultragear": "UltraGear", "galaxy": "Galaxy", "ryzen": "Ryzen", "intel": "Intel",
+    "amd": "AMD", "nvidia": "NVIDIA", "samsung": "Samsung", "apple": "Apple",
+    "lenovo": "Lenovo", "nintendo": "Nintendo", "sony": "Sony", "xbox": "Xbox",
+    "xiaomi": "Xiaomi", "motorola": "Motorola", "esim": "eSIM"
+  };
+
+  function hasMeaningfulText(val) {
+    const s = String(val || "").trim();
+    return Boolean(s && !GENERIC_PLACEHOLDERS.has(s));
+  }
+
+  function getDealAdminSecret() {
+    try { return window.sessionStorage.getItem("tsc.deals.admin_secret") || ""; } catch { return ""; }
+  }
+
+  function setDealAdminSecret(val) {
+    try {
+      if (val) window.sessionStorage.setItem("tsc.deals.admin_secret", val);
+      else window.sessionStorage.removeItem("tsc.deals.admin_secret");
+    } catch {}
+  }
+
+  function formatSmartTitleClient(raw) {
+    const lowerSet = new Set(["de", "da", "do", "das", "dos", "com", "em", "para", "por", "e", "ou"]);
+    return String(raw || "").replace(/\s+/g, " ").trim().split(" ").map((word, idx) => {
+      const low = word.toLowerCase();
+      if (TECH_ACRONYMS_CLIENT[low]) return TECH_ACRONYMS_CLIENT[low];
+      if (/^ip\d{2}$/i.test(word)) return word.toUpperCase();
+      if (/^\d+(gb|tb|mb|mp|hz|w|mah)$/i.test(word)) {
+        return word.replace(/(gb|tb|mb|mp|hz|w|mah)$/i, u => u.toLowerCase() === "hz" ? "Hz" : u.toLowerCase() === "mah" ? "mAh" : u.toUpperCase());
+      }
+      if (/^[a-z]\d{2,3}$/i.test(word)) return word.toUpperCase();
+      if (idx > 0 && lowerSet.has(low)) return low;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }).join(" ");
+  }
+
+  function canonicalizeUrlClient(rawUrl) {
+    try {
+      const u = new URL(safeUrl(rawUrl));
+      const host = u.hostname.toLowerCase();
+      if (/(^|\.)amazon\.com\.br$/i.test(host)) {
+        const m = u.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+        if (m) return `https://${u.hostname}/dp/${m[1].toUpperCase()}`;
+      }
+      if (/(^|\.)(mercadolivre\.com\.br|mercadolibre\.com)$/i.test(host)) {
+        const wid = u.searchParams.get("wid");
+        const pdp = u.searchParams.get("pdp_filters");
+        u.hash = "";
+        u.search = "";
+        if (pdp) u.searchParams.set("pdp_filters", pdp);
+        else if (wid) u.searchParams.set("wid", wid);
+        return u.toString();
+      }
+      const stripPrefixes = ["utm_", "matt_", "fbclid", "gclid", "srsltid", "dib", "__mk_", "crid", "sprefix", "qid", "ufe", "ref", "tracking_id", "sid"];
+      u.hash = "";
+      for (const k of Array.from(u.searchParams.keys())) {
+        const kl = k.toLowerCase();
+        if (stripPrefixes.some(p => kl === p || kl.startsWith(p))) u.searchParams.delete(k);
+      }
+      return u.toString();
+    } catch {
+      return safeUrl(rawUrl);
+    }
+  }
+
   function formatBrl(val) {
     const n = Number(val);
     if (!Number.isFinite(n)) return "—";
@@ -6202,7 +6420,8 @@ const APP = (() => {
 
   function detectPlatformClient(rawUrl) {
     try {
-      const u = new URL(safeUrl(rawUrl));
+      const cleanStr = canonicalizeUrlClient(rawUrl);
+      const u = new URL(cleanStr);
       const host = u.hostname.toLowerCase();
       const path = u.pathname.toLowerCase();
       const rules = [
@@ -6221,12 +6440,12 @@ const APP = (() => {
       ];
       for (const [re, name, cond] of rules) {
         if (re.test(host)) {
-          return { platform: name, condition: path.includes("usado") ? "used" : cond, slugTitle: guessTitleFromUrlClient(u) };
+          return { platform: name, condition: path.includes("usado") ? "used" : cond, slugTitle: guessTitleFromUrlClient(u), cleanUrl: cleanStr };
         }
       }
-      return { platform: host.replace(/^www\./, ""), condition: "new", slugTitle: guessTitleFromUrlClient(u) };
+      return { platform: host.replace(/^www\./, ""), condition: "new", slugTitle: guessTitleFromUrlClient(u), cleanUrl: cleanStr };
     } catch {
-      return { platform: "", condition: "used", slugTitle: "" };
+      return { platform: "", condition: "used", slugTitle: "", cleanUrl: safeUrl(rawUrl) };
     }
   }
 
@@ -6234,7 +6453,7 @@ const APP = (() => {
     const segs = u.pathname.split("/").filter(s => s.length >= 4 && !/^(dp|gp|produto|p|item|anuncio|mlb-?\d+|_jm|\d+|brasil|busca|search|s)$/i.test(s));
     if (segs.length === 0) {
       const q = u.searchParams.get("q") || u.searchParams.get("k") || "";
-      return q ? q.replace(/\+/g, " ").trim() : "";
+      return q ? formatSmartTitleClient(q.replace(/\+/g, " ").trim()) : "";
     }
     const best = segs.sort((a, b) => b.length - a.length)[0];
     let decoded = best;
@@ -6246,7 +6465,7 @@ const APP = (() => {
       .replace(/[-_+]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
-    return cleaned.length >= 3 ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : "";
+    return cleaned.length >= 3 ? formatSmartTitleClient(cleaned).slice(0, 120) : "";
   }
 
   function computeDealStats(deal) {
@@ -6259,62 +6478,218 @@ const APP = (() => {
     const minHist = histPrices.length ? Math.min(...histPrices) : bestPrice;
     const maxHist = histPrices.length ? Math.max(...histPrices) : maxPrice;
     const savePct = maxPrice > bestPrice ? Math.round(((maxPrice - bestPrice) / maxPrice) * 100) : 0;
-    const belowTarget = Number(deal.targetPrice) > 0 && bestPrice > 0 && bestPrice <= Number(deal.targetPrice);
+    const targetNum = Number(deal.targetPrice) > 0 ? Number(deal.targetPrice) : null;
+    const belowTarget = targetNum !== null && bestPrice > 0 && bestPrice <= targetNum;
+    const deltaToTarget = targetNum !== null && bestPrice > targetNum ? bestPrice - targetNum : 0;
+    const deltaToTargetPct = targetNum !== null && deltaToTarget > 0 ? Number(((deltaToTarget / targetNum) * 100).toFixed(1)) : 0;
     const platforms = new Set(offers.map(o => o.platform));
-    return { offers, history, bestPrice, maxPrice, minHist, maxHist, savePct, belowTarget, platformCount: platforms.size };
+    return { offers, history, bestPrice, maxPrice, minHist, maxHist, savePct, targetNum, belowTarget, deltaToTarget, deltaToTargetPct, platformCount: platforms.size };
   }
 
-  function renderSparklineSvg(history, targetPrice, bestPrice) {
+  /**
+   * Groups snapshots by unique calendar date (YYYY-MM-DD) so multiple stores logged
+   * on the same day never produce misleading time-series zig-zags.
+   */
+  function aggregateHistoryByDate(history, fallbackPrice) {
+    const byDate = new Map();
+    for (const h of history || []) {
+      const d = String(h.date || "").slice(0, 10);
+      const p = Number(h.price);
+      if (!d || !Number.isFinite(p) || p <= 0) continue;
+      const cur = byDate.get(d);
+      if (!cur) byDate.set(d, { date: d, minPrice: p, maxPrice: p, count: 1 });
+      else {
+        cur.minPrice = Math.min(cur.minPrice, p);
+        cur.maxPrice = Math.max(cur.maxPrice, p);
+        cur.count++;
+      }
+    }
+    const list = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    if (list.length === 0 && fallbackPrice > 0) {
+      list.push({ date: isoDateOffset(0), minPrice: fallbackPrice, maxPrice: fallbackPrice, count: 1 });
+    }
+    return list;
+  }
+
+  function renderSparklineSvg(history, targetPrice, bestPrice, maxOfferPrice) {
     const t = dict().deals;
-    const pts = history.length > 0 ? history : [{ date: isoDateOffset(0), price: bestPrice || 0 }];
-    const vals = pts.map(p => Number(p.price)).filter(Number.isFinite);
+    const daily = aggregateHistoryByDate(history, bestPrice);
     const targetNum = Number(targetPrice) > 0 ? Number(targetPrice) : null;
-    const minV = Math.min(...vals, targetNum || Infinity);
-    const maxV = Math.max(...vals, targetNum || 0);
+
+    // Single date recorded: render a clean horizontal spread/target gauge instead of a flat/zig-zag timeline
+    if (daily.length <= 1) {
+      const d0 = daily[0] || { date: isoDateOffset(0), minPrice: bestPrice || 0, maxPrice: maxOfferPrice || bestPrice || 0, count: 1 };
+      const low = Math.min(bestPrice || d0.minPrice, d0.minPrice);
+      const high = Math.max(maxOfferPrice || d0.maxPrice, d0.maxPrice, low);
+      const scaleMin = Math.min(low, targetNum || low) * 0.92;
+      const scaleMax = Math.max(high, targetNum || high) * 1.05;
+      const span = Math.max(scaleMax - scaleMin, 1);
+      const pct = v => Math.max(0, Math.min(100, ((v - scaleMin) / span) * 100));
+      const fillLeft = pct(low).toFixed(1);
+      const fillWidth = Math.max(4, pct(high) - pct(low)).toFixed(1);
+      const targetMarker = targetNum !== null
+        ? `<span class="deal-spread-marker" style="left:${pct(targetNum).toFixed(1)}%;" title="Alvo: ${esc(formatBrl(targetNum))}"></span>`
+        : "";
+      return `
+        <div class="deal-spark-box">
+          <div class="deal-spark-head t-mono">
+            <span>Cotação ${esc(formatIsoBr(d0.date))}</span>
+            <span>${high > low ? `${esc(formatBrl(low))} – ${esc(formatBrl(high))}` : esc(formatBrl(low))}</span>
+          </div>
+          <div class="deal-spread-track" role="img" aria-label="Faixa de preço atual">
+            <span class="deal-spread-fill" style="left:${fillLeft}%;width:${fillWidth}%;"></span>
+            ${targetMarker}
+          </div>
+          <div class="deal-spark-foot t-mono">
+            <span>${d0.count > 1 ? `${d0.count} lojas nesta data` : "1 ponto registrado"}</span>
+            <span>${targetNum ? `Alvo: ${esc(formatBrl(targetNum))}` : ""}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Multiple distinct dates: plot daily minimum price evolution + optional daily range ticks
+    const allVals = daily.flatMap(d => [d.minPrice, d.maxPrice]);
+    const minV = Math.min(...allVals, targetNum || Infinity);
+    const maxV = Math.max(...allVals, targetNum || 0);
     const span = Math.max(maxV - minV, maxV * 0.08, 1);
     const w = 240, h = 54, px = 6, py = 7;
     const plotW = w - px * 2, plotH = h - py * 2;
     const toY = v => Number((py + (1 - (v - minV) / span) * plotH).toFixed(1));
-    const coords = pts.map((p, idx) => ({
-      x: pts.length === 1 ? w / 2 : Number((px + (idx / (pts.length - 1)) * plotW).toFixed(1)),
-      y: toY(Number(p.price)),
-      date: p.date,
-      price: Number(p.price)
+    const coords = daily.map((d, idx) => ({
+      x: Number((px + (idx / (daily.length - 1)) * plotW).toFixed(1)),
+      yMin: toY(d.minPrice),
+      yMax: toY(d.maxPrice),
+      date: d.date,
+      count: d.count
     }));
-    const lineD = coords.length === 1
-      ? `M ${px} ${coords[0].y} L ${w - px} ${coords[0].y}`
-      : coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x} ${c.y}`).join(" ");
+    const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x} ${c.yMin}`).join(" ");
     const strokeCol = state.theme === "liquid" ? "#00F0FF" : "#2370E8";
     const targetCol = state.theme === "liquid" ? "#D946EF" : "#D873B3";
     const dotCol = state.theme === "liquid" ? "#10B981" : "#2BA676";
     const targetLine = targetNum !== null
       ? `<line x1="${px}" y1="${toY(targetNum)}" x2="${w - px}" y2="${toY(targetNum)}" stroke="${targetCol}" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/>`
       : "";
+    const rangeTicks = coords
+      .filter(c => c.count > 1 && Math.abs(c.yMax - c.yMin) > 2)
+      .map(c => `<line x1="${c.x}" y1="${c.yMax}" x2="${c.x}" y2="${c.yMin}" stroke="${strokeCol}" stroke-width="1.5" opacity="0.35"/>`)
+      .join("");
     const dots = coords.map((c, idx) =>
-      `<circle cx="${c.x}" cy="${c.y}" r="${idx === coords.length - 1 ? 3.2 : 2.2}" fill="${idx === coords.length - 1 ? dotCol : strokeCol}"/>`
+      `<circle cx="${c.x}" cy="${c.yMin}" r="${idx === coords.length - 1 ? 3.2 : 2.2}" fill="${idx === coords.length - 1 ? dotCol : strokeCol}"/>`
     ).join("");
-    const minObs = Math.min(...vals);
-    const maxObs = Math.max(...vals);
-    const firstLabel = formatPeriodShort(pts[0].date);
-    const lastLabel = formatPeriodShort(pts[pts.length - 1].date);
+    const minObs = Math.min(...daily.map(d => d.minPrice));
+    const maxObs = Math.max(...daily.map(d => d.minPrice));
+    const firstLabel = formatPeriodShort(daily[0].date);
+    const lastLabel = formatPeriodShort(daily[daily.length - 1].date);
 
     return `
       <div class="deal-spark-box">
         <div class="deal-spark-head t-mono">
-          <span>${esc(t.historyPeriods(pts.length))}</span>
+          <span>${esc(t.historyPeriods(daily.length))}</span>
           <span>Min <strong>${esc(formatBrl(minObs))}</strong> · Máx <strong>${esc(formatBrl(maxObs))}</strong></span>
         </div>
-        <svg class="deal-spark-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolução de preço">
+        <svg class="deal-spark-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolução do menor preço por data">
           ${targetLine}
+          ${rangeTicks}
           <path d="${lineD}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           ${dots}
         </svg>
         <div class="deal-spark-foot t-mono">
-          <span>${esc(firstLabel)}${pts.length > 1 ? ` → ${esc(lastLabel)}` : ""}</span>
+          <span>${esc(firstLabel)} → ${esc(lastLabel)}</span>
           <span>${targetNum ? `Alvo: ${esc(formatBrl(targetNum))}` : ""}</span>
         </div>
       </div>
     `;
+  }
+
+  function mapApiDealToLocal(d) {
+    return {
+      id: d.id,
+      name: d.name,
+      category: d.category,
+      conditionScope: d.condition_scope || "used",
+      status: d.status || "pesquisando",
+      targetPrice: d.target_price,
+      specs: d.specs || "",
+      pros: d.pros || "",
+      cons: d.cons || "",
+      verdict: d.verdict || "",
+      imageUrl: d.image_url || "",
+      offers: (d.offers || []).map(o => ({
+        id: o.id,
+        platform: o.platform,
+        url: o.url,
+        condition: o.condition || "used",
+        price: Number(o.current_price),
+        label: [o.label, o.shipping_info, o.location].filter(Boolean).join(" · "),
+        recordedAt: o.recorded_at || isoDateOffset(0)
+      })),
+      history: (d.history || []).map(h => ({
+        id: h.id,
+        date: h.recorded_at,
+        platform: h.platform,
+        condition: h.condition || "used",
+        price: Number(h.price),
+        note: h.note || ""
+      }))
+    };
+  }
+
+  async function adminApiRequest(path, options) {
+    const secret = getDealAdminSecret();
+    if (!state.dealsApiAvailable || !secret) return null;
+    const headers = Object.assign({ Authorization: `Bearer ${secret}` }, (options && options.headers) || {});
+    const res = await fetch(path, Object.assign({}, options || {}, { headers }));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function reloadDealsFromWorker(useAdminEndpoint) {
+    try {
+      const secret = getDealAdminSecret();
+      const useAdmin = Boolean(useAdminEndpoint && secret);
+      const res = await fetch(useAdmin ? "/api/admin/deals" : "/api/deals", {
+        headers: useAdmin ? { Authorization: `Bearer ${secret}` } : {}
+      });
+      if (!res.ok) return false;
+      state.dealsApiAvailable = true;
+      const data = await res.json();
+      if (data && Array.isArray(data.deals)) {
+        if (data.deals.length > 0 || useAdmin) {
+          state.deals = data.deals.map(mapApiDealToLocal);
+        }
+      }
+      if (document.getElementById("deals-grid")) renderDeals();
+      syncDealsAdminChrome();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function syncDealsAdminChrome() {
+    const t = dict().deals;
+    const adminBtn = document.getElementById("deals-admin-toggle-btn");
+    const adminBar = document.getElementById("deals-admin-bar");
+    const logoutBtn = document.getElementById("deal-admin-logout-btn");
+    const toggleFormBtn = document.getElementById("deals-toggle-form");
+    const resetBtn = document.getElementById("deals-reset-btn");
+    const form = document.getElementById("deals-form");
+    const statusEl = document.getElementById("deal-worker-status");
+    const checkBtn = document.getElementById("deal-check-worker-btn");
+
+    if (adminBtn) adminBtn.textContent = state.dealsAdminUnlocked ? "Admin ativo ✓" : "Admin";
+    if (adminBar) adminBar.hidden = !state.dealsAdminPanelOpen;
+    if (logoutBtn) logoutBtn.hidden = !state.dealsAdminUnlocked;
+    if (toggleFormBtn) {
+      toggleFormBtn.hidden = !state.dealsAdminUnlocked;
+      toggleFormBtn.innerHTML = `<span>${esc(state.dealsFormOpen ? t.hideForm : t.addToggle)}</span>`;
+    }
+    if (resetBtn) resetBtn.hidden = !(state.dealsAdminUnlocked && !state.dealsApiAvailable);
+    if (form) form.hidden = !(state.dealsAdminUnlocked && state.dealsFormOpen);
+    if (statusEl) statusEl.textContent = state.dealsAdminStatusMsg;
+    if (checkBtn) checkBtn.innerHTML = `<span>${state.dealsAdminUnlocked ? "Revalidar" : "Desbloquear Admin"}</span>`;
   }
 
   function renderDraftOffersList() {
@@ -6393,21 +6768,52 @@ const APP = (() => {
       renderDeals();
     });
 
+    const adminToggleBtn = document.getElementById("deals-admin-toggle-btn");
+    const adminSecretInput = document.getElementById("deal-admin-secret");
+    const adminLogoutBtn = document.getElementById("deal-admin-logout-btn");
     const toggleFormBtn = document.getElementById("deals-toggle-form");
     const form = document.getElementById("deals-form");
+
+    if (adminSecretInput) {
+      adminSecretInput.value = getDealAdminSecret();
+    }
+
+    if (adminToggleBtn) {
+      adminToggleBtn.addEventListener("click", () => {
+        state.dealsAdminPanelOpen = !state.dealsAdminPanelOpen;
+        syncDealsAdminChrome();
+        if (state.dealsAdminPanelOpen && adminSecretInput && !state.dealsAdminUnlocked) {
+          adminSecretInput.focus();
+        }
+      });
+    }
+
+    if (adminLogoutBtn) {
+      adminLogoutBtn.addEventListener("click", () => {
+        setDealAdminSecret("");
+        if (adminSecretInput) adminSecretInput.value = "";
+        state.dealsAdminUnlocked = false;
+        state.dealsFormOpen = false;
+        state.dealsApifyEnabled = false;
+        state.dealsAdminStatusMsg = "Modo visitante ativo.";
+        syncDealsAdminChrome();
+        renderDeals();
+      });
+    }
+
     toggleFormBtn.addEventListener("click", () => {
+      if (!state.dealsAdminUnlocked) return;
       state.dealsFormOpen = !state.dealsFormOpen;
-      form.hidden = !state.dealsFormOpen;
-      toggleFormBtn.innerHTML = `<span>${esc(state.dealsFormOpen ? t.hideForm : t.addToggle)}</span>`;
+      syncDealsAdminChrome();
       if (state.dealsFormOpen) document.getElementById("deal-link-url").focus();
     });
 
-    // Auto-detect platform, condition & slug title when pasting a link
     const linkUrlInput = document.getElementById("deal-link-url");
     const linkPlatInput = document.getElementById("deal-link-platform");
     const linkCondInput = document.getElementById("deal-link-cond");
     const linkHintEl = document.getElementById("deal-link-hint");
     const dealNameInput = document.getElementById("deal-name");
+    const dealImageInput = document.getElementById("deal-image");
 
     linkUrlInput.addEventListener("input", () => {
       const raw = linkUrlInput.value.trim();
@@ -6416,7 +6822,7 @@ const APP = (() => {
       if (info.platform) {
         linkPlatInput.value = info.platform;
         linkCondInput.value = info.condition;
-        linkHintEl.textContent = `Detectado: ${info.platform} (${t.conditions[info.condition] || info.condition})`;
+        linkHintEl.textContent = `Detectado: ${info.platform} (${t.conditions[info.condition] || info.condition}) · URL limpa automaticamente`;
         if (!dealNameInput.value.trim() && info.slugTitle) {
           dealNameInput.value = info.slugTitle;
         }
@@ -6435,7 +6841,7 @@ const APP = (() => {
       return {
         id: "o-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
         platform,
-        url: safeUrl(rawUrl),
+        url: detected.cleanUrl || canonicalizeUrlClient(rawUrl),
         condition,
         price: priceVal,
         label,
@@ -6443,43 +6849,41 @@ const APP = (() => {
       };
     }
 
-    function getAdminSecret() {
-      try { return window.sessionStorage.getItem("tsc.deals.admin_secret") || ""; } catch { return ""; }
-    }
-
-    function setAdminSecret(val) {
-      try {
-        if (val) window.sessionStorage.setItem("tsc.deals.admin_secret", val);
-        else window.sessionStorage.removeItem("tsc.deals.admin_secret");
-      } catch {}
-    }
-
-    const adminSecretInput = document.getElementById("deal-admin-secret");
-    const workerStatusEl = document.getElementById("deal-worker-status");
-    if (adminSecretInput) {
-      adminSecretInput.value = getAdminSecret();
-      adminSecretInput.addEventListener("change", () => setAdminSecret(adminSecretInput.value.trim()));
-    }
-
     const checkWorkerBtn = document.getElementById("deal-check-worker-btn");
     if (checkWorkerBtn) {
       checkWorkerBtn.addEventListener("click", async () => {
         const secret = adminSecretInput ? adminSecretInput.value.trim() : "";
-        setAdminSecret(secret);
         if (!secret) {
-          workerStatusEl.textContent = "Informe o ADMIN_SECRET para conectar ao Worker.";
+          if (!state.dealsApiAvailable) {
+            state.dealsAdminUnlocked = true;
+            state.dealsAdminStatusMsg = "Modo Admin local ativo (sem Worker / salvo em localStorage).";
+            syncDealsAdminChrome();
+            renderDeals();
+            return;
+          }
+          state.dealsAdminStatusMsg = "Informe o ADMIN_SECRET do Cloudflare Worker.";
+          syncDealsAdminChrome();
           return;
         }
-        workerStatusEl.textContent = "Verificando Worker...";
+
+        state.dealsAdminStatusMsg = "Validando ADMIN_SECRET no Worker...";
+        syncDealsAdminChrome();
         try {
           const res = await fetch("/api/admin/capabilities", { headers: { Authorization: `Bearer ${secret}` } });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) throw new Error(res.status === 401 ? "ADMIN_SECRET inválido" : `HTTP ${res.status}`);
           const data = await res.json();
-          workerStatusEl.textContent = data.apify_enabled
-            ? `Conectado · Apify ativa (${(data.apify_platforms || []).join(", ")})`
-            : "Worker conectado (configure APIFY_API_TOKEN para extração automática)";
+          setDealAdminSecret(secret);
+          state.dealsApiAvailable = true;
+          state.dealsAdminUnlocked = true;
+          state.dealsApifyEnabled = Boolean(data.apify_enabled);
+          state.dealsAdminStatusMsg = state.dealsApifyEnabled
+            ? `Admin D1 ativo · Apify pronta (${(data.apify_platforms || []).join(", ")})`
+            : "Admin D1 ativo (configure APIFY_API_TOKEN para extração automática)";
+          await reloadDealsFromWorker(true);
         } catch (err) {
-          workerStatusEl.textContent = `Indisponível localmente ou chave inválida (${err.message}).`;
+          state.dealsAdminUnlocked = false;
+          state.dealsAdminStatusMsg = `Falha ao validar Worker: ${err.message}`;
+          syncDealsAdminChrome();
         }
       });
     }
@@ -6488,30 +6892,29 @@ const APP = (() => {
     if (extractApifyBtn) {
       extractApifyBtn.addEventListener("click", async () => {
         const rawUrl = linkUrlInput.value.trim();
-        const secret = (adminSecretInput ? adminSecretInput.value.trim() : "") || getAdminSecret();
+        const secret = getDealAdminSecret();
         if (!rawUrl) {
           linkHintEl.textContent = "Cole primeiro a URL do anúncio.";
           return;
         }
         if (!secret) {
-          linkHintEl.textContent = "Abra 'Buscar preços via Apify' abaixo e informe o ADMIN_SECRET do Worker.";
+          linkHintEl.textContent = "Desbloqueie o modo Admin com ADMIN_SECRET para usar a extração Apify.";
           return;
         }
-        setAdminSecret(secret);
         extractApifyBtn.disabled = true;
-        linkHintEl.textContent = "Consultando Worker + Apify (pode levar alguns segundos)...";
+        linkHintEl.textContent = "Consultando Worker + Apify...";
         try {
-          const res = await fetch("/api/admin/parse-link", {
+          const data = await adminApiRequest("/api/admin/parse-link", {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ url: rawUrl, use_apify: true })
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          if (data.url) linkUrlInput.value = data.url;
           if (data.platform) linkPlatInput.value = data.platform;
           if (data.suggested_condition) linkCondInput.value = data.suggested_condition;
           if (data.title && !dealNameInput.value.trim()) dealNameInput.value = data.title;
           if (data.price) document.getElementById("deal-link-price").value = String(data.price);
+          if (data.image_url && dealImageInput && !dealImageInput.value.trim()) dealImageInput.value = data.image_url;
           linkHintEl.textContent = data.note || "Dados preenchidos via Worker/Apify.";
         } catch (err) {
           linkHintEl.textContent = `Não foi possível extrair via Worker (${err.message}). Preencha manualmente.`;
@@ -6527,24 +6930,23 @@ const APP = (() => {
     if (apifySearchBtn) {
       apifySearchBtn.addEventListener("click", async () => {
         const q = (document.getElementById("apify-search-q").value || "").trim();
-        const secret = (adminSecretInput ? adminSecretInput.value.trim() : "") || getAdminSecret();
+        const secret = getDealAdminSecret();
         const platforms = Array.from(document.querySelectorAll(".apify-plat-chk:checked")).map(el => el.value);
         if (!q || platforms.length === 0) {
           apifySearchStatus.textContent = "Informe um produto e selecione ao menos uma plataforma.";
           return;
         }
         if (!secret) {
-          apifySearchStatus.textContent = "Informe o ADMIN_SECRET do Worker acima para executar a busca Apify.";
+          apifySearchStatus.textContent = "Desbloqueie o modo Admin com ADMIN_SECRET para buscar na Apify.";
           return;
         }
-        setAdminSecret(secret);
         apifySearchBtn.disabled = true;
         apifySearchStatus.textContent = `Buscando "${q}" em ${platforms.join(", ")} via Apify...`;
         apifyResultsWrap.innerHTML = "";
         try {
-          const res = await fetch("/api/admin/apify/search", {
+          const data = await adminApiRequest("/api/admin/apify/search", {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               query: q,
               platforms,
@@ -6554,8 +6956,6 @@ const APP = (() => {
               sort_by: "price_asc"
             })
           });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           const list = Array.isArray(data.results) ? data.results : [];
           apifySearchStatus.textContent = `${list.length} oferta(s) encontrada(s) via Apify.`;
           apifyResultsWrap.innerHTML = list.map((item, idx) => `
@@ -6578,13 +6978,14 @@ const APP = (() => {
               state.dealsDraftOffers.push({
                 id: "o-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
                 platform: picked.platform,
-                url: safeUrl(picked.url),
+                url: canonicalizeUrlClient(picked.url),
                 condition: picked.condition || "used",
                 price: Number(picked.price),
                 label: [picked.shipping_info, picked.location].filter(Boolean).join(" · "),
                 recordedAt: isoDateOffset(0)
               });
               if (!dealNameInput.value.trim()) dealNameInput.value = picked.title;
+              if (picked.image_url && dealImageInput && !dealImageInput.value.trim()) dealImageInput.value = picked.image_url;
               renderDraftOffersList();
               btn.textContent = "Incluído ✓";
               btn.disabled = true;
@@ -6615,7 +7016,7 @@ const APP = (() => {
       renderDraftOffersList();
     });
 
-    form.addEventListener("submit", e => {
+    form.addEventListener("submit", async e => {
       e.preventDefault();
       const name = dealNameInput.value.trim();
       const fb = document.getElementById("deal-feedback");
@@ -6630,58 +7031,75 @@ const APP = (() => {
       const condSet = new Set(offers.map(o => o.condition));
       const conditionScope = condSet.size > 1 ? "both" : (offers[0].condition === "new" ? "new" : "used");
       const targetVal = Number(document.getElementById("deal-target").value);
-      const history = offers.map(o => ({
-        id: "h-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
-        date: o.recordedAt || isoDateOffset(0),
-        platform: o.platform,
-        condition: o.condition,
-        price: o.price,
-        note: o.label || `Registro (${o.platform})`
-      }));
+      const specsVal = document.getElementById("deal-specs").value.trim();
+      const prosVal = document.getElementById("deal-pros").value.trim();
+      const consVal = document.getElementById("deal-cons").value.trim();
+      const verdictVal = document.getElementById("deal-verdict").value.trim();
+      const imageVal = dealImageInput ? dealImageInput.value.trim() : "";
 
-      const newDeal = {
-        id: "d-" + Date.now(),
+      const payload = {
         name,
         category: document.getElementById("deal-cat").value,
-        conditionScope,
+        condition_scope: conditionScope,
         status: document.getElementById("deal-status").value,
-        targetPrice: Number.isFinite(targetVal) && targetVal > 0 ? targetVal : null,
-        specs: document.getElementById("deal-specs").value.trim() || "—",
-        pros: document.getElementById("deal-pros").value.trim() || "Comparado entre plataformas na curadoria manual.",
-        cons: document.getElementById("deal-cons").value.trim() || "Conferir frete, reputação e estado do anúncio.",
-        verdict: document.getElementById("deal-verdict").value.trim() || "Item acompanhado na curadoria multi-plataforma.",
-        offers,
-        history
+        target_price: Number.isFinite(targetVal) && targetVal > 0 ? targetVal : null,
+        specs: specsVal || undefined,
+        pros: prosVal || undefined,
+        cons: consVal || undefined,
+        verdict: verdictVal || undefined,
+        image_url: imageVal ? safeUrl(imageVal) : undefined,
+        offers: offers.map(o => ({
+          platform: o.platform,
+          url: canonicalizeUrlClient(o.url),
+          condition: o.condition,
+          current_price: o.price,
+          label: o.label || undefined,
+          recorded_at: o.recordedAt
+        }))
       };
-      state.deals.unshift(newDeal);
-      storageSet(KEYS.deals, state.deals);
 
-      // Sync to Cloudflare Worker D1 if ADMIN_SECRET is set in this session
-      const secret = getAdminSecret();
-      if (secret) {
-        fetch("/api/admin/products", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-          body: JSON.stringify({
-            name: newDeal.name,
-            category: newDeal.category,
-            condition_scope: newDeal.conditionScope,
-            status: newDeal.status,
-            target_price: newDeal.targetPrice,
-            specs: newDeal.specs,
-            pros: newDeal.pros,
-            cons: newDeal.cons,
-            verdict: newDeal.verdict,
-            offers: newDeal.offers.map(o => ({
-              platform: o.platform,
-              url: o.url,
-              condition: o.condition,
-              current_price: o.price,
-              label: o.label,
-              recorded_at: o.recordedAt
-            }))
-          })
-        }).catch(() => {});
+      if (state.dealsApiAvailable && getDealAdminSecret()) {
+        fb.innerHTML = `<p class="inline-msg t-micro">Salvando no D1...</p>`;
+        try {
+          const created = await adminApiRequest("/api/admin/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (created && created.deal) {
+            state.deals.unshift(mapApiDealToLocal(created.deal));
+          } else {
+            await reloadDealsFromWorker(true);
+          }
+        } catch (err) {
+          fb.innerHTML = `<p class="inline-msg is-error t-micro">Erro ao salvar no D1: ${esc(err.message)}</p>`;
+          return;
+        }
+      } else {
+        const history = offers.map(o => ({
+          id: "h-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+          date: o.recordedAt || isoDateOffset(0),
+          platform: o.platform,
+          condition: o.condition,
+          price: o.price,
+          note: o.label || `Registro (${o.platform})`
+        }));
+        state.deals.unshift({
+          id: "d-" + Date.now(),
+          name,
+          category: payload.category,
+          conditionScope,
+          status: payload.status,
+          targetPrice: payload.target_price,
+          specs: specsVal,
+          pros: prosVal,
+          cons: consVal,
+          verdict: verdictVal,
+          imageUrl: payload.image_url || "",
+          offers,
+          history
+        });
+        storageSet(KEYS.deals, state.deals);
       }
 
       state.dealsDraftOffers = [];
@@ -6690,8 +7108,7 @@ const APP = (() => {
       renderDraftOffersList();
       fb.innerHTML = "";
       state.dealsFormOpen = false;
-      form.hidden = true;
-      toggleFormBtn.innerHTML = `<span>${esc(t.addToggle)}</span>`;
+      syncDealsAdminChrome();
       renderDeals();
     });
 
@@ -6708,15 +7125,17 @@ const APP = (() => {
       renderDeals();
     });
 
+    syncDealsAdminChrome();
     renderDraftOffersList();
     renderDeals();
   }
 
-  function openDealComparisonDialog(dealId) {
+  function openDealComparisonDialog(dealId, focusOfferInput) {
     const deal = state.deals.find(item => item.id === dealId);
     if (!deal) return;
     const t = dict().deals;
     const stats = computeDealStats(deal);
+    const isAdmin = state.dealsAdminUnlocked;
     const bestOffer = stats.offers[0];
     const bestHref = bestOffer ? safeUrl(bestOffer.url) : `https://www.google.com/search?q=${encodeURIComponent(deal.name)}`;
 
@@ -6733,7 +7152,7 @@ const APP = (() => {
         <div style="display:inline-flex;align-items:center;gap:10px;">
           <span class="deal-offer-price t-mono t-small">${esc(formatBrl(o.price))}</span>
           <a class="btn-outline btn-sm t-micro" style="height:30px;padding:0 10px;" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
-          ${stats.offers.length > 1 ? `<button type="button" class="btn-text t-micro" style="min-height:28px;" data-modal-del-offer="${esc(o.id)}">×</button>` : ""}
+          ${isAdmin && stats.offers.length > 1 ? `<button type="button" class="btn-text t-micro" style="min-height:28px;" data-modal-del-offer="${esc(o.id)}">×</button>` : ""}
         </div>
       </div>
     `).join("");
@@ -6755,18 +7174,90 @@ const APP = (() => {
           <span style="display:inline-flex;align-items:center;gap:8px;">
             ${deltaBadge}
             <strong class="t-mono">${esc(formatBrl(h.price))}</strong>
-            <button type="button" class="btn-text t-micro" style="min-height:24px;" data-modal-del-hist="${esc(h.id)}">×</button>
+            ${isAdmin ? `<button type="button" class="btn-text t-micro" style="min-height:24px;" data-modal-del-hist="${esc(h.id)}">×</button>` : ""}
           </span>
         </div>
       `;
     }).join("");
 
+    const adminControlsHtml = isAdmin ? `
+      <div class="deal-modal-section" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+        <span class="t-micro t-muted" id="modal-sync-msg" aria-live="polite">${state.dealsApiAvailable ? "Alterações sincronizam automaticamente com o D1." : "Modo local (localStorage)."}</span>
+        ${state.dealsApiAvailable && state.dealsApifyEnabled ? `<button type="button" class="btn-outline btn-sm t-micro" id="modal-refresh-apify-btn">Atualizar preços via Apify</button>` : ""}
+      </div>
+
+      <details class="deal-modal-section">
+        <summary class="t-micro fw-600" style="cursor:pointer;">Editar informações do produto (título, specs, alvo, foto, veredito)</summary>
+        <form id="modal-edit-product-form" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+          <div class="deal-inline-grid">
+            <input class="text-input t-micro" id="m-edit-name" type="text" required value="${esc(deal.name)}" placeholder="Nome do produto">
+            <select class="select-input t-micro" id="m-edit-cat">
+              ${t.categories.map(c => `<option value="${esc(c)}" ${c === deal.category ? "selected" : ""}>${esc(c)}</option>`).join("")}
+            </select>
+            <input class="text-input t-micro t-mono" id="m-edit-target" type="number" step="0.01" min="0" value="${deal.targetPrice || ""}" placeholder="Preço-alvo (R$)">
+            <input class="text-input t-micro" id="m-edit-img" type="url" value="${esc(deal.imageUrl || "")}" placeholder="URL da foto">
+          </div>
+          <input class="text-input t-micro" id="m-edit-specs" type="text" value="${esc(deal.specs || "")}" placeholder="Especificações resumidas">
+          <div class="deal-inline-grid">
+            <input class="text-input t-micro" id="m-edit-pros" type="text" value="${esc(hasMeaningfulText(deal.pros) ? deal.pros : "")}" placeholder="Prós">
+            <input class="text-input t-micro" id="m-edit-cons" type="text" value="${esc(hasMeaningfulText(deal.cons) ? deal.cons : "")}" placeholder="Contras">
+          </div>
+          <input class="text-input t-micro" id="m-edit-verdict" type="text" value="${esc(hasMeaningfulText(deal.verdict) ? deal.verdict : "")}" placeholder="Veredito rápido">
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn-primary btn-sm t-micro"><span>Salvar alterações</span></button>
+          </div>
+        </form>
+      </details>
+
+      <form class="deal-modal-section" id="modal-add-offer-form">
+        <p class="t-micro fw-600">${esc(t.modalAddOfferHead)}</p>
+        <div class="deal-inline-grid">
+          <input class="text-input t-micro" id="m-offer-url" type="url" required placeholder="https://olx.com.br/... ou amazon...">
+          <input class="text-input t-micro" id="m-offer-plat" type="text" placeholder="Plataforma (auto)">
+          <select class="select-input t-micro" id="m-offer-cond">
+            <option value="used">${esc(t.conditions.used)}</option>
+            <option value="new">${esc(t.conditions.new)}</option>
+            <option value="refurbished">${esc(t.conditions.refurbished)}</option>
+          </select>
+          <input class="text-input t-micro t-mono" id="m-offer-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)">
+          <input class="text-input t-micro" id="m-offer-label" type="text" placeholder="Obs. (ex.: OLX Pay)">
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addOfferSubmit)}</button>
+        </div>
+      </form>
+
+      <form class="deal-modal-section" id="modal-add-period-form">
+        <p class="t-micro fw-600">${esc(t.modalAddPeriodHead)}</p>
+        <div class="deal-inline-grid">
+          <input class="text-input t-micro t-mono" id="m-hist-date" type="date" required value="${isoDateOffset(0)}">
+          <input class="text-input t-micro" id="m-hist-plat" type="text" required placeholder="Plataforma (ex.: OLX)">
+          <select class="select-input t-micro" id="m-hist-cond">
+            <option value="used">${esc(t.conditions.used)}</option>
+            <option value="new">${esc(t.conditions.new)}</option>
+            <option value="refurbished">${esc(t.conditions.refurbished)}</option>
+          </select>
+          <input class="text-input t-micro t-mono" id="m-hist-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)">
+          <input class="text-input t-micro" id="m-hist-note" type="text" placeholder="Período/Obs. (ex.: Black Friday)">
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addPeriodSubmit)}</button>
+        </div>
+      </form>
+    ` : "";
+
+    const notesLines = [
+      hasMeaningfulText(deal.pros) ? `<p><strong>${esc(t.prosPrefix)}</strong> ${esc(deal.pros)}</p>` : "",
+      hasMeaningfulText(deal.cons) ? `<p><strong>${esc(t.consPrefix)}</strong> ${esc(deal.cons)}</p>` : "",
+      hasMeaningfulText(deal.verdict) ? `<p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(deal.verdict)}</p>` : ""
+    ].filter(Boolean).join("");
+
     openDetailDialog({
       kicker: `${deal.category} · ${t.statuses[deal.status] || deal.status} · ${t.platformsCount(stats.platformCount)}`,
       title: deal.name,
       bodyHtml: `
-        <p class="t-micro t-mono dialog-spec-box">${esc(deal.specs)}</p>
-        ${renderSparklineSvg(stats.history, deal.targetPrice, stats.bestPrice)}
+        ${hasMeaningfulText(deal.specs) ? `<p class="t-micro t-mono dialog-spec-box">${esc(deal.specs)}</p>` : ""}
+        ${renderSparklineSvg(stats.history, deal.targetPrice, stats.bestPrice, stats.maxPrice)}
 
         <div class="deal-modal-section">
           <p class="t-micro fw-600">${esc(t.modalOffersHead)}</p>
@@ -6778,47 +7269,9 @@ const APP = (() => {
           <div class="deal-history-list">${historyHtml}</div>
         </div>
 
-        <form class="deal-modal-section" id="modal-add-offer-form">
-          <p class="t-micro fw-600">${esc(t.modalAddOfferHead)}</p>
-          <div class="deal-inline-grid">
-            <input class="text-input t-micro" id="m-offer-url" type="url" required placeholder="https://olx.com.br/... ou amazon...">
-            <input class="text-input t-micro" id="m-offer-plat" type="text" placeholder="Plataforma (auto)">
-            <select class="select-input t-micro" id="m-offer-cond">
-              <option value="used">${esc(t.conditions.used)}</option>
-              <option value="new">${esc(t.conditions.new)}</option>
-              <option value="refurbished">${esc(t.conditions.refurbished)}</option>
-            </select>
-            <input class="text-input t-micro t-mono" id="m-offer-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)">
-            <input class="text-input t-micro" id="m-offer-label" type="text" placeholder="Obs. (ex.: OLX Pay)">
-          </div>
-          <div style="display:flex;justify-content:flex-end;">
-            <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addOfferSubmit)}</button>
-          </div>
-        </form>
+        ${adminControlsHtml}
 
-        <form class="deal-modal-section" id="modal-add-period-form">
-          <p class="t-micro fw-600">${esc(t.modalAddPeriodHead)}</p>
-          <div class="deal-inline-grid">
-            <input class="text-input t-micro t-mono" id="m-hist-date" type="date" required value="${isoDateOffset(0)}">
-            <input class="text-input t-micro" id="m-hist-plat" type="text" required placeholder="Plataforma (ex.: OLX)">
-            <select class="select-input t-micro" id="m-hist-cond">
-              <option value="used">${esc(t.conditions.used)}</option>
-              <option value="new">${esc(t.conditions.new)}</option>
-              <option value="refurbished">${esc(t.conditions.refurbished)}</option>
-            </select>
-            <input class="text-input t-micro t-mono" id="m-hist-price" type="number" step="0.01" min="0" required placeholder="Preço (R$)">
-            <input class="text-input t-micro" id="m-hist-note" type="text" placeholder="Período/Obs. (ex.: Black Friday)">
-          </div>
-          <div style="display:flex;justify-content:flex-end;">
-            <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addPeriodSubmit)}</button>
-          </div>
-        </form>
-
-        <div class="deal-modal-section t-small">
-          <p><strong>${esc(t.prosPrefix)}</strong> ${esc(deal.pros)}</p>
-          <p><strong>${esc(t.consPrefix)}</strong> ${esc(deal.cons)}</p>
-          <p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(deal.verdict)}</p>
-        </div>
+        ${notesLines ? `<div class="deal-modal-section t-small">${notesLines}</div>` : ""}
       `,
       footHtml: `
         <span class="t-micro t-mono fw-600">Menor: ${esc(formatBrl(stats.bestPrice))}${deal.targetPrice ? ` · Alvo: ${esc(formatBrl(deal.targetPrice))}` : ""}</span>
@@ -6826,10 +7279,18 @@ const APP = (() => {
       `
     });
 
+    if (!isAdmin) return;
+
     const bodyEl = document.getElementById("dialog-body");
+    const modalMsg = document.getElementById("modal-sync-msg");
     const mOfferUrl = document.getElementById("m-offer-url");
     const mOfferPlat = document.getElementById("m-offer-plat");
     const mOfferCond = document.getElementById("m-offer-cond");
+
+    if (focusOfferInput && mOfferUrl) {
+      window.setTimeout(() => mOfferUrl.focus(), 50);
+    }
+
     if (mOfferUrl) {
       mOfferUrl.addEventListener("input", () => {
         const info = detectPlatformClient(mOfferUrl.value.trim());
@@ -6840,9 +7301,82 @@ const APP = (() => {
       });
     }
 
+    const refreshApifyBtn = document.getElementById("modal-refresh-apify-btn");
+    if (refreshApifyBtn) {
+      refreshApifyBtn.addEventListener("click", async () => {
+        refreshApifyBtn.disabled = true;
+        if (modalMsg) modalMsg.textContent = "Atualizando preços ativos via Apify...";
+        try {
+          const res = await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}/refresh-apify`, { method: "POST" });
+          await reloadDealsFromWorker(true);
+          openDealComparisonDialog(dealId);
+          const msgAfter = document.getElementById("modal-sync-msg");
+          if (msgAfter) msgAfter.textContent = `Apify concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s).`;
+        } catch (err) {
+          if (modalMsg) modalMsg.textContent = `Falha ao atualizar via Apify: ${err.message}`;
+          refreshApifyBtn.disabled = false;
+        }
+      });
+    }
+
+    const editForm = document.getElementById("modal-edit-product-form");
+    if (editForm) {
+      editForm.addEventListener("submit", async e => {
+        e.preventDefault();
+        const nextName = document.getElementById("m-edit-name").value.trim();
+        if (!nextName) return;
+        const nextCat = document.getElementById("m-edit-cat").value;
+        const nextTargetRaw = Number(document.getElementById("m-edit-target").value);
+        const nextTarget = Number.isFinite(nextTargetRaw) && nextTargetRaw > 0 ? nextTargetRaw : null;
+        const nextImg = document.getElementById("m-edit-img").value.trim();
+        const nextSpecs = document.getElementById("m-edit-specs").value.trim();
+        const nextPros = document.getElementById("m-edit-pros").value.trim();
+        const nextCons = document.getElementById("m-edit-cons").value.trim();
+        const nextVerdict = document.getElementById("m-edit-verdict").value.trim();
+
+        if (state.dealsApiAvailable && getDealAdminSecret()) {
+          if (modalMsg) modalMsg.textContent = "Salvando alterações no D1...";
+          try {
+            await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: nextName,
+                category: nextCat,
+                target_price: nextTarget,
+                image_url: nextImg ? safeUrl(nextImg) : null,
+                specs: nextSpecs || null,
+                pros: nextPros || null,
+                cons: nextCons || null,
+                verdict: nextVerdict || null
+              })
+            });
+            await reloadDealsFromWorker(true);
+            openDealComparisonDialog(dealId);
+            return;
+          } catch (err) {
+            if (modalMsg) modalMsg.textContent = `Erro ao salvar no D1: ${err.message}`;
+            return;
+          }
+        }
+
+        deal.name = nextName;
+        deal.category = nextCat;
+        deal.targetPrice = nextTarget;
+        deal.imageUrl = nextImg ? safeUrl(nextImg) : "";
+        deal.specs = nextSpecs;
+        deal.pros = nextPros;
+        deal.cons = nextCons;
+        deal.verdict = nextVerdict;
+        storageSet(KEYS.deals, state.deals);
+        renderDeals();
+        openDealComparisonDialog(dealId);
+      });
+    }
+
     const offerForm = document.getElementById("modal-add-offer-form");
     if (offerForm) {
-      offerForm.addEventListener("submit", e => {
+      offerForm.addEventListener("submit", async e => {
         e.preventDefault();
         const rawUrl = mOfferUrl.value.trim();
         const price = Number(document.getElementById("m-offer-price").value);
@@ -6852,7 +7386,26 @@ const APP = (() => {
         const condition = mOfferCond.value || info.condition || "used";
         const label = document.getElementById("m-offer-label").value.trim();
         const today = isoDateOffset(0);
-        deal.offers.push({ id: "o-" + Date.now(), platform, url: safeUrl(rawUrl), condition, price, label, recordedAt: today });
+        const cleanUrl = info.cleanUrl || canonicalizeUrlClient(rawUrl);
+
+        if (state.dealsApiAvailable && getDealAdminSecret()) {
+          if (modalMsg) modalMsg.textContent = "Gravando nova oferta no D1...";
+          try {
+            await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}/offers`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ platform, url: cleanUrl, condition, current_price: price, label: label || undefined, recorded_at: today })
+            });
+            await reloadDealsFromWorker(true);
+            openDealComparisonDialog(dealId);
+            return;
+          } catch (err) {
+            if (modalMsg) modalMsg.textContent = `Erro ao salvar oferta no D1: ${err.message}`;
+            return;
+          }
+        }
+
+        deal.offers.push({ id: "o-" + Date.now(), platform, url: cleanUrl, condition, price, label, recordedAt: today });
         deal.history.push({ id: "h-" + Date.now(), date: today, platform, condition, price, note: label || `Nova oferta (${platform})` });
         const condSet = new Set(deal.offers.map(o => o.condition));
         deal.conditionScope = condSet.size > 1 ? "both" : (deal.offers[0].condition === "new" ? "new" : "used");
@@ -6864,7 +7417,7 @@ const APP = (() => {
 
     const periodForm = document.getElementById("modal-add-period-form");
     if (periodForm) {
-      periodForm.addEventListener("submit", e => {
+      periodForm.addEventListener("submit", async e => {
         e.preventDefault();
         const date = document.getElementById("m-hist-date").value;
         const platform = document.getElementById("m-hist-plat").value.trim();
@@ -6872,6 +7425,24 @@ const APP = (() => {
         const price = Number(document.getElementById("m-hist-price").value);
         const note = document.getElementById("m-hist-note").value.trim();
         if (!date || !platform || !Number.isFinite(price) || price <= 0) return;
+
+        if (state.dealsApiAvailable && getDealAdminSecret()) {
+          if (modalMsg) modalMsg.textContent = "Registrando período no D1...";
+          try {
+            await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}/snapshots`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ recorded_at: date, platform, condition, price, note: note || undefined })
+            });
+            await reloadDealsFromWorker(true);
+            openDealComparisonDialog(dealId);
+            return;
+          } catch (err) {
+            if (modalMsg) modalMsg.textContent = `Erro ao registrar período no D1: ${err.message}`;
+            return;
+          }
+        }
+
         deal.history.push({ id: "h-" + Date.now(), date, platform, condition, price, note });
         storageSet(KEYS.deals, state.deals);
         renderDeals();
@@ -6880,8 +7451,20 @@ const APP = (() => {
     }
 
     bodyEl.querySelectorAll("[data-modal-del-offer]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        deal.offers = deal.offers.filter(o => o.id !== btn.dataset.modalDelOffer);
+      btn.addEventListener("click", async () => {
+        const offerId = btn.dataset.modalDelOffer;
+        if (state.dealsApiAvailable && getDealAdminSecret()) {
+          try {
+            await adminApiRequest(`/api/admin/offers/${encodeURIComponent(offerId)}`, { method: "DELETE" });
+            await reloadDealsFromWorker(true);
+            openDealComparisonDialog(dealId);
+            return;
+          } catch (err) {
+            if (modalMsg) modalMsg.textContent = `Erro ao remover oferta: ${err.message}`;
+            return;
+          }
+        }
+        deal.offers = deal.offers.filter(o => o.id !== offerId);
         storageSet(KEYS.deals, state.deals);
         renderDeals();
         openDealComparisonDialog(dealId);
@@ -6889,8 +7472,20 @@ const APP = (() => {
     });
 
     bodyEl.querySelectorAll("[data-modal-del-hist]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        deal.history = deal.history.filter(h => h.id !== btn.dataset.modalDelHist);
+      btn.addEventListener("click", async () => {
+        const snapId = btn.dataset.modalDelHist;
+        if (state.dealsApiAvailable && getDealAdminSecret()) {
+          try {
+            await adminApiRequest(`/api/admin/snapshots/${encodeURIComponent(snapId)}`, { method: "DELETE" });
+            await reloadDealsFromWorker(true);
+            openDealComparisonDialog(dealId);
+            return;
+          } catch (err) {
+            if (modalMsg) modalMsg.textContent = `Erro ao remover período: ${err.message}`;
+            return;
+          }
+        }
+        deal.history = deal.history.filter(h => h.id !== snapId);
         storageSet(KEYS.deals, state.deals);
         renderDeals();
         openDealComparisonDialog(dealId);
@@ -6901,6 +7496,7 @@ const APP = (() => {
   function renderDeals() {
     const t = dict().deals;
     const q = normText(state.dealsQuery.trim());
+    const isAdmin = state.dealsAdminUnlocked;
 
     document.querySelectorAll("#deals-cat-filters button[data-deal-cat]").forEach(btn => {
       btn.setAttribute("aria-pressed", btn.dataset.dealCat === state.dealsCat ? "true" : "false");
@@ -6942,35 +7538,40 @@ const APP = (() => {
       const offerHref = bestOffer ? safeUrl(bestOffer.url) : `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
       const condBadgeCls = d.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used";
       const condLabel = t.conditions[d.conditionScope] || d.conditionScope;
+      const targetGapBadge = !stats.belowTarget && stats.deltaToTarget > 0
+        ? `<span class="deal-chip deal-chip-near t-mono">+${esc(formatBrl(stats.deltaToTarget))} do alvo (+${stats.deltaToTargetPct}%)</span>`
+        : "";
+      const statusHtml = isAdmin
+        ? `<button type="button" class="status-label t-micro" data-deal-cycle="${esc(d.id)}" title="${esc(t.cycleStatusBtn)}"><span class="sq-swatch" style="background:${stColor}"></span><span>${esc(stLabel)}</span></button>`
+        : `<span class="status-label status-label-static t-micro"><span class="sq-swatch" style="background:${stColor}"></span><span>${esc(stLabel)}</span></span>`;
 
       return `
         <article class="deal-card">
           <div>
             <div class="deal-top t-micro">
               <span class="t-mono fw-600">${esc(d.category)}</span>
-              <button type="button" class="status-label t-micro" data-deal-cycle="${esc(d.id)}" title="${esc(t.cycleStatusBtn)}">
-                <span class="sq-swatch" style="background:${stColor}"></span>
-                <span>${esc(stLabel)}</span>
-              </button>
+              ${statusHtml}
             </div>
 
             <div class="deal-badge-row">
               <span class="deal-chip ${condBadgeCls}">${esc(condLabel)}</span>
               <span class="deal-chip t-mono">${esc(t.platformsCount(stats.platformCount))}</span>
               ${stats.savePct > 0 ? `<span class="deal-chip deal-chip-save t-mono">${esc(t.saveBadge(stats.savePct))}</span>` : ""}
-              ${stats.belowTarget ? `<span class="deal-chip deal-chip-target">${esc(t.targetHitBadge)}</span>` : ""}
+              ${stats.belowTarget ? `<span class="deal-chip deal-chip-target">${esc(t.targetHitBadge)}</span>` : targetGapBadge}
             </div>
 
-            <div class="deal-price-row">
-              <h3 class="t-h3">${esc(d.name)}</h3>
+            <div class="deal-title-wrap">
+              ${d.imageUrl ? `<img class="deal-thumb" src="${esc(safeUrl(d.imageUrl))}" alt="${esc(d.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+              <div style="min-width:0;flex:1;">
+                <h3 class="t-h3 deal-title-clamp" title="${esc(d.name)}">${esc(d.name)}</h3>
+                <div class="deal-price-meta">
+                  <p class="deal-price t-mono">${esc(formatBrl(stats.bestPrice))}</p>
+                  ${stats.maxPrice > stats.bestPrice ? `<span class="t-micro t-mono t-muted">até ${esc(formatBrl(stats.maxPrice))}</span>` : ""}
+                </div>
+              </div>
             </div>
 
-            <div class="deal-price-meta">
-              <p class="deal-price t-mono">${esc(formatBrl(stats.bestPrice))}</p>
-              ${stats.maxPrice > stats.bestPrice ? `<span class="t-micro t-mono t-muted">até ${esc(formatBrl(stats.maxPrice))}</span>` : ""}
-            </div>
-
-            <p class="t-micro t-mono deal-specs">${esc(d.specs)}</p>
+            ${hasMeaningfulText(d.specs) ? `<p class="t-micro t-mono deal-specs deal-specs-clamp" title="${esc(d.specs)}">${esc(d.specs)}</p>` : ""}
 
             <div class="deal-offers-box">
               ${stats.offers.slice(0, 3).map((o, idx) => `
@@ -6987,11 +7588,9 @@ const APP = (() => {
               `).join("")}
             </div>
 
-            ${renderSparklineSvg(stats.history, d.targetPrice, stats.bestPrice)}
+            ${renderSparklineSvg(stats.history, d.targetPrice, stats.bestPrice, stats.maxPrice)}
 
-            <div class="deal-verdict-box t-small" style="margin-top:12px;">
-              <p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(d.verdict)}</p>
-            </div>
+            ${hasMeaningfulText(d.verdict) ? `<div class="deal-verdict-box t-small" style="margin-top:12px;"><p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(d.verdict)}</p></div>` : ""}
           </div>
 
           <div class="deal-foot">
@@ -6999,33 +7598,63 @@ const APP = (() => {
               <a class="btn-primary btn-sm t-micro" href="${esc(offerHref)}" target="_blank" rel="noopener noreferrer"><span>${esc(t.offerBtn)}</span></a>
               <button type="button" class="btn-outline btn-sm t-micro" data-deal-review="${esc(d.id)}">${esc(t.reviewBtn)}</button>
             </div>
-            <button type="button" class="btn-text t-micro u-anim" style="min-height:32px;" data-deal-del="${esc(d.id)}">${esc(t.removeBtn)}</button>
+            ${isAdmin ? `
+              <div style="display:inline-flex;align-items:center;gap:10px;">
+                <button type="button" class="btn-text t-micro u-anim" style="min-height:32px;" data-deal-add-store="${esc(d.id)}">+ Loja</button>
+                <button type="button" class="btn-text t-micro u-anim" style="min-height:32px;" data-deal-del="${esc(d.id)}">${esc(t.removeBtn)}</button>
+              </div>
+            ` : ""}
           </div>
         </article>
       `;
     }).join("");
 
-    grid.querySelectorAll("[data-deal-cycle]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const item = state.deals.find(d => d.id === btn.dataset.dealCycle);
-        if (!item) return;
-        const idx = statusOrder.indexOf(item.status);
-        item.status = statusOrder[(idx + 1) % statusOrder.length];
-        storageSet(KEYS.deals, state.deals);
-        renderDeals();
+    if (isAdmin) {
+      grid.querySelectorAll("[data-deal-cycle]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const item = state.deals.find(d => d.id === btn.dataset.dealCycle);
+          if (!item) return;
+          const idx = statusOrder.indexOf(item.status);
+          const nextStatus = statusOrder[(idx + 1) % statusOrder.length];
+          item.status = nextStatus;
+          if (state.dealsApiAvailable && getDealAdminSecret()) {
+            try {
+              await adminApiRequest(`/api/admin/products/${encodeURIComponent(item.id)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: nextStatus })
+              });
+            } catch {}
+          } else {
+            storageSet(KEYS.deals, state.deals);
+          }
+          renderDeals();
+        });
       });
-    });
+
+      grid.querySelectorAll("[data-deal-add-store]").forEach(btn => {
+        btn.addEventListener("click", () => openDealComparisonDialog(btn.dataset.dealAddStore, true));
+      });
+
+      grid.querySelectorAll("[data-deal-del]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const delId = btn.dataset.dealDel;
+          if (state.dealsApiAvailable && getDealAdminSecret()) {
+            try {
+              await adminApiRequest(`/api/admin/products/${encodeURIComponent(delId)}`, { method: "DELETE" });
+              await reloadDealsFromWorker(true);
+              return;
+            } catch {}
+          }
+          state.deals = state.deals.filter(d => d.id !== delId);
+          storageSet(KEYS.deals, state.deals);
+          renderDeals();
+        });
+      });
+    }
 
     grid.querySelectorAll("[data-deal-review]").forEach(btn => {
-      btn.addEventListener("click", () => openDealComparisonDialog(btn.dataset.dealReview));
-    });
-
-    grid.querySelectorAll("[data-deal-del]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.deals = state.deals.filter(d => d.id !== btn.dataset.dealDel);
-        storageSet(KEYS.deals, state.deals);
-        renderDeals();
-      });
+      btn.addEventListener("click", () => openDealComparisonDialog(btn.dataset.dealReview, false));
     });
   }
 
@@ -7092,43 +7721,23 @@ const APP = (() => {
   }
 
   async function hydrateDealsFromApi() {
-    try {
-      const res = await fetch("/api/deals");
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data || !Array.isArray(data.deals) || data.deals.length === 0) return;
-      state.deals = data.deals.map(d => ({
-        id: d.id,
-        name: d.name,
-        category: d.category,
-        conditionScope: d.condition_scope || "used",
-        status: d.status || "pesquisando",
-        targetPrice: d.target_price,
-        specs: d.specs || "—",
-        pros: d.pros || "—",
-        cons: d.cons || "—",
-        verdict: d.verdict || "—",
-        offers: (d.offers || []).map(o => ({
-          id: o.id,
-          platform: o.platform,
-          url: o.url,
-          condition: o.condition || "used",
-          price: Number(o.current_price),
-          label: [o.label, o.shipping_info, o.location].filter(Boolean).join(" · "),
-          recordedAt: o.recorded_at || isoDateOffset(0)
-        })),
-        history: (d.history || []).map(h => ({
-          id: h.id,
-          date: h.recorded_at,
-          platform: h.platform,
-          condition: h.condition || "used",
-          price: Number(h.price),
-          note: h.note || ""
-        }))
-      }));
-      if (document.getElementById("deals-grid")) renderDeals();
-    } catch {
-      // Running standalone without Worker API — keep localStorage/defaultDeals
+    const ok = await reloadDealsFromWorker(false);
+    if (!ok) return;
+    // Auto-restore admin session in this tab if ADMIN_SECRET is already stored in sessionStorage
+    const savedSecret = getDealAdminSecret();
+    if (savedSecret) {
+      try {
+        const res = await fetch("/api/admin/capabilities", { headers: { Authorization: `Bearer ${savedSecret}` } });
+        if (res.ok) {
+          const caps = await res.json();
+          state.dealsAdminUnlocked = true;
+          state.dealsApifyEnabled = Boolean(caps.apify_enabled);
+          state.dealsAdminStatusMsg = state.dealsApifyEnabled
+            ? `Admin D1 ativo · Apify pronta (${(caps.apify_platforms || []).join(", ")})`
+            : "Admin D1 ativo";
+          await reloadDealsFromWorker(true);
+        }
+      } catch {}
     }
   }
 

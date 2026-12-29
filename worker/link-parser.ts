@@ -25,6 +25,26 @@ const PLATFORM_RULES: PlatformRule[] = [
 
 const BLOCKED_HOSTS = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/i;
 
+const TRACKING_QUERY_PREFIXES = ["utm_", "matt_", "fbclid", "gclid", "mc_", "srsltid", "dib", "__mk_", "crid", "sprefix", "qid", "ufe", "ref", "pf_rd_", "pd_rd_", "content-id", "keywords", "sr", "tracking_id", "sid", "position", "type", "search_layout", "be_origin", "overlay_label"];
+
+const TECH_ACRONYMS: Record<string, string> = {
+  "5g": "5G", "4g": "4G", "nfc": "NFC", "oled": "OLED", "amoled": "AMOLED",
+  "ips": "IPS", "va": "VA", "lcd": "LCD", "led": "LED", "hd": "HD", "fhd": "FHD",
+  "qhd": "QHD", "4k": "4K", "hdr": "HDR", "ram": "RAM", "ssd": "SSD", "nvme": "NVMe",
+  "hdd": "HDD", "usb": "USB", "usbc": "USB-C", "hdmi": "HDMI", "dp": "DP",
+  "wifi": "Wi-Fi", "rgb": "RGB", "hz": "Hz", "gb": "GB", "tb": "TB", "mb": "MB",
+  "mp": "MP", "mah": "mAh", "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU",
+  "rtx": "RTX", "rx": "RX", "gtx": "GTX", "pc": "PC", "ps5": "PS5", "ps4": "PS4",
+  "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL", "ddr4": "DDR4", "ddr5": "DDR5",
+  "iphone": "iPhone", "ipad": "iPad", "macbook": "MacBook", "thinkpad": "ThinkPad",
+  "ultragear": "UltraGear", "galaxy": "Galaxy", "ryzen": "Ryzen", "intel": "Intel",
+  "amd": "AMD", "nvidia": "NVIDIA", "samsung": "Samsung", "apple": "Apple",
+  "lenovo": "Lenovo", "nintendo": "Nintendo", "sony": "Sony", "xbox": "Xbox",
+  "xiaomi": "Xiaomi", "motorola": "Motorola", "esim": "eSIM",
+};
+
+const LOWERCASE_WORDS = new Set(["de", "da", "do", "das", "dos", "com", "em", "para", "por", "e", "ou", "a", "o"]);
+
 export function normalizePublicUrl(raw: string): URL {
   const trimmed = raw.trim();
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
@@ -35,7 +55,65 @@ export function normalizePublicUrl(raw: string): URL {
   if (BLOCKED_HOSTS.test(parsed.hostname) || !parsed.hostname.includes(".")) {
     throw new Error("Host inválido ou privado não permitido.");
   }
-  return parsed;
+  return canonicalizeMarketplaceUrl(parsed);
+}
+
+/**
+ * Strips noisy marketplace tracking parameters and hashes while preserving
+ * the canonical product/listing identifier (Amazon ASIN, Mercado Livre item_id/wid, etc.).
+ */
+export function canonicalizeMarketplaceUrl(input: URL): URL {
+  const url = new URL(input.toString());
+  const host = url.hostname.toLowerCase();
+
+  // Amazon: collapse product URLs to /dp/<ASIN>
+  if (/(^|\.)amazon\.com\.br$/i.test(host)) {
+    const asinMatch = url.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+    if (asinMatch) {
+      return new URL(`https://${url.hostname}/dp/${asinMatch[1].toUpperCase()}`);
+    }
+  }
+
+  // Mercado Livre: drop polycard/search fragments and keep only pdp_filters or wid
+  if (/(^|\.)(mercadolivre\.com\.br|mercadolibre\.com)$/i.test(host)) {
+    const wid = url.searchParams.get("wid");
+    const pdpFilters = url.searchParams.get("pdp_filters");
+    url.hash = "";
+    url.search = "";
+    if (pdpFilters) url.searchParams.set("pdp_filters", pdpFilters);
+    else if (wid) url.searchParams.set("wid", wid);
+    return url;
+  }
+
+  // General cleanup for Magalu, OLX, KaBuM!, Pichau, Terabyte, Shopee, Enjoei, etc.
+  url.hash = "";
+  for (const key of Array.from(url.searchParams.keys())) {
+    const lower = key.toLowerCase();
+    if (TRACKING_QUERY_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(prefix))) {
+      url.searchParams.delete(key);
+    }
+  }
+  return url;
+}
+
+export function formatSmartTitle(raw: string): string {
+  const words = raw.replace(/\s+/g, " ").trim().split(" ");
+  return words
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (TECH_ACRONYMS[lower]) return TECH_ACRONYMS[lower];
+      if (/^ip\d{2}$/i.test(word)) return word.toUpperCase();
+      if (/^\d+(gb|tb|mb|mp|hz|w|mah)$/i.test(word)) {
+        return word.replace(/(gb|tb|mb|mp|hz|w|mah)$/i, (u) => {
+          const lu = u.toLowerCase();
+          return lu === "hz" ? "Hz" : lu === "mah" ? "mAh" : lu.toUpperCase();
+        });
+      }
+      if (/^[a-z]\d{2,3}$/i.test(word)) return word.toUpperCase();
+      if (idx > 0 && LOWERCASE_WORDS.has(lower)) return lower;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(" ");
 }
 
 export function detectPlatform(url: URL): { platform: string; suggestedCondition: OfferCondition } {
@@ -74,7 +152,7 @@ export function guessTitleFromSlug(url: URL): string | null {
     .trim();
 
   if (cleaned.length < 3) return null;
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return formatSmartTitle(cleaned).slice(0, 120);
 }
 
 /**

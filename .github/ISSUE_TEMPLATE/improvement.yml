@@ -1,0 +1,56 @@
+name: Melhoria / Evolução
+description: Registrar uma nova melhoria técnica, de UX ou funcional com prioridade e área.
+title: "[Melhoria] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridade
+      description: Nível de urgência/impacto para o próximo ciclo.
+      options:
+        - "priority:high — Alta (fazer primeiro)"
+        - "priority:medium — Média (próxima iteração)"
+        - "priority:low — Baixa (polimento / dívida técnica)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área principal
+      options:
+        - "area:frontend (index.html / CSS / UX)"
+        - "area:worker (Cloudflare Worker / API)"
+        - "area:d1 (Banco D1 / SQL / Migrações)"
+        - "area:apify (Extração / Busca Apify)"
+        - "area:infra (Vite / Wrangler / Git / Docs)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto / Problema atual
+      description: O que acontece hoje ou qual dor essa melhoria resolve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solução proposta
+      description: Descreva objetivamente o comportamento esperado ou abordagem técnica.
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Critérios de aceite
+      placeholder: |
+        - [ ] Critério 1
+        - [ ] Critério 2
+        - [ ] Validado com `npm run lint && npm run build`
+    validations:
+      required: false
