@@ -481,7 +481,7 @@ export default {
         if (pathname === "/api/admin/alerts/test" && method === "POST") {
           const dispatch = await sendWebhookNotification(env.ALERT_WEBHOOK_URL, {
             alertType: "test",
-            productName: "MyCost Monitor — Teste de Integração",
+            productName: "Integração verificada com sucesso",
             platform: "Cloudflare Worker",
             newPrice: 999.9,
             previousPrice: 1199.9,

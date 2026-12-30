@@ -100,6 +100,10 @@ try {
   border-radius: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   font-family: "Inter Tight", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
   font-size: 16px;
@@ -798,6 +802,16 @@ html:not(.motion-on) .btn-primary:hover::before {
   align-items: center;
 }
 
+@media (max-width: 767px) {
+  .top-btn {
+    right: 12px;
+    bottom: 12px;
+    min-height: 34px;
+    padding: 4px 10px;
+    opacity: 0.92;
+  }
+}
+
 /* Reveal animations */
 @keyframes revealTextClip {
   from { clip-path: inset(0 100% 0 0); }
@@ -868,7 +882,12 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 .hero-id-block { grid-column: 1 / -1; }
 .hero-inst-block { grid-column: 1 / -1; }
-.hero-util-block { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.hero-util-block { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.hero-util-block .filter-btn {
+  min-height: 34px;
+  padding: 0 11px;
+}
 
 @media (min-width: 768px) {
   .hero-id-block { grid-column: 1 / 5; }
@@ -878,8 +897,8 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 @media (min-width: 1024px) {
   .hero-id-block { grid-column: 1 / 5; }
-  .hero-inst-block { grid-column: 5 / 10; }
-  .hero-util-block { grid-column: 10 / 13; justify-content: flex-end; }
+  .hero-inst-block { grid-column: 5 / 9; }
+  .hero-util-block { grid-column: 9 / 13; justify-content: flex-end; flex-wrap: nowrap; }
 }
 
 .hero-display-wrap {
@@ -918,8 +937,8 @@ html:not(.motion-on) .btn-primary:hover::before {
 .hero-actions-col { grid-column: 1 / -1; }
 
 @media (min-width: 1024px) {
-  .hero-summary-col { grid-column: 1 / 7; }
-  .hero-actions-col { grid-column: 8 / 13; }
+  .hero-summary-col { grid-column: 1 / 6; }
+  .hero-actions-col { grid-column: 6 / 13; }
 }
 
 .hero-focus-line {
@@ -1501,7 +1520,7 @@ html:not(.motion-on) .btn-primary:hover::before {
 .notes-grid {
   margin-top: var(--s5);
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
 }
 
@@ -1521,6 +1540,7 @@ html:not(.motion-on) .btn-primary:hover::before {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
   background-color: var(--paper);
   border: 1px solid var(--ink);
   padding: var(--s4);
@@ -1543,7 +1563,7 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 .note-inline-title {
   width: 100%;
-  font-size: 1.0625rem;
+  font-size: 0.96rem;
   font-weight: 600;
   line-height: 1.3;
   padding: 4px 0;
@@ -1588,6 +1608,50 @@ html:not(.motion-on) .btn-primary:hover::before {
 /* ===========================
    SECTION F: DEALS SHOWCASE
    =========================== */
+#achados {
+  padding-bottom: calc(var(--sec-pad) + 28px);
+}
+
+#achados .controls-bar {
+  gap: var(--s2) var(--s4);
+}
+
+#achados .controls-bar .filter-btn {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.deals-toolbar {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.deals-toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.deals-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.deals-search-input {
+  width: min(100%, 280px);
+  flex: 0 1 280px;
+  height: 40px;
+}
+
 .deals-form-panel {
   margin-top: var(--s4);
   background-color: var(--paper);
@@ -1603,7 +1667,7 @@ html:not(.motion-on) .btn-primary:hover::before {
 .deals-grid {
   margin-top: var(--s5);
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
 }
 
@@ -1623,6 +1687,8 @@ html:not(.motion-on) .btn-primary:hover::before {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
+  overflow: hidden;
   background-color: var(--paper);
   color: var(--ink);
   border: 1px solid var(--ink);
@@ -1739,6 +1805,10 @@ html:not(.motion-on) .btn-primary:hover::before {
   gap: 10px;
 }
 
+.deal-admin-bar .text-input {
+  height: 40px;
+}
+
 .deal-admin-bar[hidden] {
   display: none;
 }
@@ -1808,7 +1878,8 @@ html:not(.motion-on) .btn-primary:hover::before {
 .compare-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 560px;
+  table-layout: fixed;
+  min-width: 620px;
   font-size: 0.84rem;
 }
 
@@ -1889,18 +1960,38 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 .deal-foot {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
+  flex-direction: column;
+  gap: 10px;
   padding-top: var(--s3);
   border-top: 1px solid var(--ink);
 }
 
 .deal-foot-links {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.deal-foot-links > :first-child {
+  grid-column: 1 / -1;
+}
+
+.deal-foot-links .btn-primary,
+.deal-foot-links .btn-outline {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+}
+
+.deal-foot-admin {
+  display: flex;
   align-items: center;
-  gap: var(--s2);
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(10, 10, 10, 0.16);
 }
 
 .deal-badge-row {
@@ -2123,11 +2214,16 @@ dialog.raster-dialog {
   background-color: var(--paper);
   color: var(--ink);
   border: 2px solid var(--ink);
-  padding: var(--s5);
+  padding: var(--s4) var(--s5);
   max-width: 760px;
   width: calc(100% - 24px);
   max-height: 88vh;
-  overflow-y: auto;
+  overflow: hidden;
+}
+
+dialog.raster-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 dialog.raster-dialog.is-wide {
@@ -2139,6 +2235,7 @@ dialog.raster-dialog::backdrop {
 }
 
 .dialog-head {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -2148,14 +2245,19 @@ dialog.raster-dialog::backdrop {
 }
 
 .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   margin-top: var(--s4);
+  padding-right: 4px;
   display: flex;
   flex-direction: column;
   gap: var(--s3);
 }
 
 .dialog-foot {
-  margin-top: var(--s5);
+  flex-shrink: 0;
+  margin-top: var(--s4);
   padding-top: var(--s3);
   border-top: 1px solid var(--ink);
   display: flex;
@@ -2523,9 +2625,11 @@ html[data-theme="liquid"] .site-header {
 }
 
 html[data-theme="liquid"] .site-header.is-scrolled {
-  background-color: rgba(9, 10, 18, 0.78);
-  border-bottom-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 14px 36px -18px rgba(0, 0, 0, 0.82), inset 0 -1px 0 rgba(0, 240, 255, 0.14);
+  background-color: rgba(9, 10, 18, 0.92);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.90), inset 0 -1px 0 rgba(0, 240, 255, 0.16);
 }
 
 html[data-theme="liquid"] .logo-link {
@@ -2535,9 +2639,10 @@ html[data-theme="liquid"] .logo-link {
 
 html[data-theme="liquid"] .nav-link {
   border-radius: var(--r-sm);
-  padding: 6px 10px;
-  min-height: 34px;
-  color: rgba(244, 247, 255, 0.82);
+  border: 1px solid transparent;
+  padding: 5px 10px;
+  min-height: 32px;
+  color: rgba(244, 247, 255, 0.84);
   transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 
@@ -3142,7 +3247,8 @@ html[data-theme="liquid"] .deal-card:hover {
 
 html[data-theme="liquid"] .deal-top,
 html[data-theme="liquid"] .deal-verdict-box,
-html[data-theme="liquid"] .deal-foot {
+html[data-theme="liquid"] .deal-foot,
+html[data-theme="liquid"] .deal-foot-admin {
   border-color: rgba(255, 255, 255, 0.11);
 }
 
@@ -3368,6 +3474,13 @@ html[data-theme="liquid"] dialog.raster-dialog::backdrop {
 html[data-theme="liquid"] .dialog-head,
 html[data-theme="liquid"] .dialog-foot {
   border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="liquid"] .dialog-body,
+html[data-theme="liquid"] .compare-table-wrap,
+html[data-theme="liquid"] .alert-log-list {
+  scrollbar-color: rgba(148, 163, 184, 0.36) rgba(9, 10, 18, 0.45);
+  scrollbar-width: thin;
 }
 
 html[data-theme="liquid"] .dialog-spec-box {
@@ -3636,7 +3749,7 @@ const I18N = {
       allStatus: "Todos status",
       addToggle: "+ Colar link / Novo produto",
       hideForm: "Fechar curadoria",
-      searchPlaceholder: "Buscar console, laptop, celular, PC ou loja...",
+      searchPlaceholder: "Buscar produto, modelo ou loja...",
       formTitle: "Adicionar produto e comparar links entre plataformas",
       nameLabel: "Produto (modelo exato)",
       namePlaceholder: "Ex.: Nintendo Switch OLED 64GB ou ThinkPad T14 Gen 2",
@@ -3664,7 +3777,7 @@ const I18N = {
       consPrefix: "Contras:",
       verdictPrefix: "Veredito:",
       offerBtn: "Melhor oferta ↗",
-      reviewBtn: "Comparar & Histórico",
+      reviewBtn: "Detalhes & Histórico",
       cycleStatusBtn: "Alterar status",
       removeBtn: "Remover",
       resetBtn: "Restaurar curadoria padrão",
@@ -3910,7 +4023,7 @@ const I18N = {
       allStatus: "All statuses",
       addToggle: "+ Paste link / New product",
       hideForm: "Close curation form",
-      searchPlaceholder: "Search console, laptop, phone, PC or store...",
+      searchPlaceholder: "Search product, model, or store...",
       formTitle: "Add product & compare links across platforms",
       nameLabel: "Product (exact model)",
       namePlaceholder: "e.g., Nintendo Switch OLED 64GB or ThinkPad T14 Gen 2",
@@ -3938,7 +4051,7 @@ const I18N = {
       consPrefix: "Cons:",
       verdictPrefix: "Verdict:",
       offerBtn: "Best deal ↗",
-      reviewBtn: "Compare & History",
+      reviewBtn: "Details & History",
       cycleStatusBtn: "Cycle status",
       removeBtn: "Remove",
       resetBtn: "Restore default picks",
@@ -5188,7 +5301,7 @@ const APP = (() => {
               <a class="btn-primary t-small" href="#projetos"><span>${esc(t.hero.ctaProjects)}</span></a>
               <a class="btn-outline t-small" href="${esc(ghUrl)}" target="_blank" rel="noopener noreferrer">${esc(t.hero.ctaGithub)}</a>
               <a class="btn-outline t-small" href="#achados">${esc(t.hero.ctaDeals)}</a>
-              <a class="btn-text t-small u-anim" href="#agenda">${esc(t.hero.ctaAgenda)}</a>
+              <a class="btn-outline t-small" href="#agenda">${esc(t.hero.ctaAgenda)}</a>
             </div>
           </div>
         </div>
@@ -5392,12 +5505,12 @@ const APP = (() => {
         </div>
 
         <div class="grid">
-          <div class="col-full" style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
-              <input type="search" class="text-input" id="deals-search" placeholder="${esc(t.deals.searchPlaceholder)}" value="${esc(state.dealsQuery)}" aria-label="${esc(t.deals.searchPlaceholder)}" style="width:260px;">
+          <div class="col-full deals-toolbar">
+            <div class="deals-toolbar-left">
+              <input type="search" class="text-input deals-search-input" id="deals-search" placeholder="${esc(t.deals.searchPlaceholder)}" value="${esc(state.dealsQuery)}" aria-label="${esc(t.deals.searchPlaceholder)}">
               <span class="t-micro t-mono fw-600" id="deals-count" aria-live="polite"></span>
             </div>
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <div class="deals-toolbar-right">
               <button type="button" class="btn-text t-micro u-anim" id="deals-reset-btn" ${state.dealsAdminUnlocked && !state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.resetBtn)}</button>
               <button type="button" class="btn-primary btn-sm t-micro" id="deals-toggle-form" ${state.dealsAdminUnlocked ? "" : "hidden"}><span>${esc(state.dealsFormOpen ? t.deals.hideForm : t.deals.addToggle)}</span></button>
               <button type="button" class="btn-outline btn-sm t-micro" id="deals-admin-toggle-btn">${esc(state.dealsAdminUnlocked ? t.deals.adminActive : t.deals.adminToggle)}</button>
@@ -5409,7 +5522,7 @@ const APP = (() => {
           <div class="col-full">
             <div class="deal-admin-bar" id="deals-admin-bar" ${state.dealsAdminPanelOpen ? "" : "hidden"}>
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;">
-                <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker (ou vazio em modo offline)" style="flex:1;min-width:220px;max-width:300px;">
+                <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker" style="flex:1 1 220px;max-width:320px;">
                 <button type="button" class="btn-primary btn-sm t-micro" id="deal-check-worker-btn"><span>${esc(state.dealsAdminUnlocked ? t.deals.adminRevalidate : t.deals.adminUnlock)}</span></button>
                 <button type="button" class="btn-outline btn-sm t-micro" id="deal-export-json-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.exportJsonBtn)}</button>
                 <button type="button" class="btn-outline btn-sm t-micro" id="deal-cron-run-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.cronRunBtn)}</button>
@@ -6625,8 +6738,8 @@ const APP = (() => {
             ${DATA.noteTags.map(tag => `<option value="${esc(tag)}" ${tag === n.tag ? "selected" : ""}>${esc(tag)}</option>`).join("")}
           </select>
           <div class="note-actions">
-            <button type="button" class="btn-text t-micro u-anim" style="min-height:32px;" data-note-pin="${esc(n.id)}">${esc(n.pinned ? t.unpinAction : t.pinAction)}</button>
-            <button type="button" class="icon-action-btn t-micro" style="min-height:32px;" data-note-del="${esc(n.id)}">${esc(t.deleteAction)}</button>
+            <button type="button" class="btn-text t-micro u-anim" style="min-height:34px;height:34px;" data-note-pin="${esc(n.id)}">${esc(n.pinned ? t.unpinAction : t.pinAction)}</button>
+            <button type="button" class="icon-action-btn t-micro" style="min-height:34px;height:34px;" data-note-del="${esc(n.id)}">${esc(t.deleteAction)}</button>
           </div>
         </div>
       </article>
@@ -7219,7 +7332,7 @@ const APP = (() => {
                   <div style="display:flex;flex-direction:column;gap:6px;">
                     <span class="fw-600">${esc(best.platform)}</span>
                     ${best.label ? `<span class="t-micro t-muted">${esc(best.label)}</span>` : ""}
-                    <div><a class="btn-outline btn-sm t-micro" style="height:28px;padding:0 10px;" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(t.offerBtn)}</a></div>
+                    <div><a class="btn-outline btn-sm t-micro" style="height:32px;padding:0 12px;" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(t.offerBtn)}</a></div>
                   </div>
                 </td>
               `;
@@ -7932,7 +8045,7 @@ const APP = (() => {
         </div>
         <div style="display:inline-flex;align-items:center;gap:10px;">
           <span class="deal-offer-price t-mono t-small">${esc(formatBrl(o.price))}</span>
-          <a class="btn-outline btn-sm t-micro" style="height:30px;padding:0 10px;" href="${esc(safeOfferHref)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
+          <a class="btn-outline btn-sm t-micro" style="height:32px;padding:0 12px;" href="${esc(safeOfferHref)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
           ${isAdmin && stats.offers.length > 1 ? `<button type="button" class="btn-text t-micro" style="min-height:28px;" data-modal-del-offer="${esc(o.id)}">×</button>` : ""}
         </div>
       </div>
@@ -8396,9 +8509,9 @@ const APP = (() => {
               <button type="button" class="btn-outline btn-sm t-micro" data-deal-compare="${esc(d.id)}" aria-pressed="${isComparing ? "true" : "false"}">${esc(isComparing ? t.compareSelected : t.compareSelect)}</button>
             </div>
             ${isAdmin ? `
-              <div style="display:inline-flex;align-items:center;gap:10px;">
-                <button type="button" class="btn-text t-micro u-anim" style="min-height:32px;" data-deal-add-store="${esc(d.id)}">+ Loja</button>
-                <button type="button" class="btn-text t-micro u-anim" style="min-height:32px;" data-deal-del="${esc(d.id)}">${esc(t.removeBtn)}</button>
+              <div class="deal-foot-admin">
+                <button type="button" class="btn-text t-micro u-anim" style="min-height:30px;" data-deal-add-store="${esc(d.id)}">+ Loja</button>
+                <button type="button" class="btn-text t-micro u-anim" style="min-height:30px;" data-deal-del="${esc(d.id)}">${esc(t.removeBtn)}</button>
               </div>
             ` : ""}
           </div>
