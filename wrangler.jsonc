@@ -2,8 +2,12 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "mycost",
   "main": "worker/index.ts",
-  "compatibility_date": "2026-12-29",
+  "compatibility_date": "2026-12-30",
   "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
+  },
   "observability": {
     "enabled": true,
     "logs": {
@@ -35,6 +39,9 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787",
     "PUBLIC_DEALS_CACHE_TTL": "300",
-    "ALERT_COOLDOWN_HOURS": "24"
+    "ALERT_COOLDOWN_HOURS": "24",
+    "SENTRY_DSN": "https://f9fb3dc8c52cd066d3777079e91678b6@o4512691627819008.ingest.us.sentry.io/4512691645906944",
+    "SENTRY_ENVIRONMENT": "production",
+    "SENTRY_TRACES_SAMPLE_RATE": "0.1"
   }
 }

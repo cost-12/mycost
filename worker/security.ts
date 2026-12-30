@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import type { Env } from "./env.d.ts";
 
 export function logInfo(event: string, data: Record<string, unknown> = {}): void {
@@ -7,6 +8,13 @@ export function logInfo(event: string, data: Record<string, unknown> = {}): void
 export function logError(event: string, error: unknown, data: Record<string, unknown> = {}): void {
   const message = error instanceof Error ? error.message : String(error);
   console.error(JSON.stringify({ level: "error", event, error: message, timestamp: new Date().toISOString(), ...data }));
+  try {
+    if (Sentry.isInitialized()) {
+      Sentry.logger.error(`${event}: ${message}`, { event, ...data });
+    }
+  } catch {
+    // Never let telemetry logging break request handling.
+  }
 }
 
 export function buildCorsHeaders(request: Request, env: Env): Record<string, string> {
@@ -26,7 +34,7 @@ export function buildCorsHeaders(request: Request, env: Env): Record<string, str
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Secret",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Secret, sentry-trace, baggage",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };

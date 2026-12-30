@@ -29,6 +29,7 @@ O projeto combina:
 | `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql` (schema base), `0002_auto_track_alerts.sql` (`auto_track`, cooldown e `price_alerts`) e `0003_new_products_expansion.sql` (9 categorias, `coupon_code`, `payment_info` e alerta `official_promo`). |
 | `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces), Cron Trigger (`0 12 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas. |
 | `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
+| `src/sentry.ts` | Inicialização do `@sentry/browser` (`mycost-frontend`) com Tracing distribuído, Session Replay e release automático em build. |
 | `src/assets/images/` | Backdrops otimizados em WebP (1376×768) do tema `liquid` (`liquid_blur_ambient_*.webp` ~23 KB e `liquid_blur_hero_*.webp` ~35 KB). |
 | `public/` | `favicon.ico` único e `_headers` (cabeçalhos de segurança HTTP e cache imutável `/assets/*` aplicados diretamente pela borda do Workers Static Assets). |
 | `package.json` / `tsconfig*.json` | Scripts de build, checagem de tipos (`tsconfig.json` + `tsconfig.worker.json`) e comandos Wrangler. |
@@ -69,6 +70,8 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | `ALERT_COOLDOWN_HOURS` | Var (`wrangler.jsonc`) | `"24"` | Janela mínima de deduplicação (horas) entre alertas do mesmo produto (furada apenas se cair mais ≥ 5%). |
 | `ALLOWED_ORIGIN` | Var (`wrangler.jsonc`) | `https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787` | Lista CSV de origens permitidas em CORS (sempre reflete apenas uma origem válida por resposta). |
 | `PUBLIC_DEALS_CACHE_TTL` | Var (`wrangler.jsonc`) | `"300"` | TTL em segundos do cache de borda em `GET /api/deals`. |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT` / `SENTRY_TRACES_SAMPLE_RATE` | Vars (`wrangler.jsonc`) | Projeto `cost-12/mycost-worker` | Instrumentação `@sentry/cloudflare` (erros, tracing `0.1` em prod / `1.0` em dev, logs e Cron monitor `mycost-deals-auto-track`), com release automático via `CF_VERSION_METADATA`. |
+| `SENTRY_AUTH_TOKEN` | Secret (Build / CI) | Cloudflare Builds → Build variables | Opcional para upload automático de source maps (`@sentry/bundler-plugins/vite` no front-end e `npm run sentry:sourcemaps:worker` no Worker). |
 
 > **Atenção operacional**: no dashboard da Cloudflare, `ADMIN_SECRET` e `APIFY_API_TOKEN` devem ser cadastrados em **Settings → Variables and Secrets (Runtime)**, e **não** apenas em *Builds → Build variables*. Nunca commite `.dev.vars` ou `.env`.
 

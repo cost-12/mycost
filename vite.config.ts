@@ -1,7 +1,9 @@
+import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 
@@ -176,23 +178,59 @@ function aisSyncStaticAndImportmapPlugin(table: ImportmapTable): Plugin {
 const htmlInputs = discoverHtmlInputs(rootDir);
 const importmapTable = parseImportmaps(htmlInputs);
 
-export default defineConfig({
-  appType: 'mpa',
-  base: './',
-  plugins: [aisSyncStaticAndImportmapPlugin(importmapTable)],
-  optimizeDeps: {
-    noDiscovery: true,
-    include: [],
-  },
-  server: {
-    port: 3000,
-    host: '0.0.0.0',
-  },
-  build: {
-    assetsInlineLimit: 0,
-    rollupOptions: {
-      input: htmlInputs,
-      external: (id: string) => resolveImportmapSpecifier(id, importmapTable) !== null,
+function resolveFrontendRelease(): string {
+  if (process.env.SENTRY_RELEASE?.trim()) return process.env.SENTRY_RELEASE.trim();
+  if (process.env.VITE_SENTRY_RELEASE?.trim()) return process.env.VITE_SENTRY_RELEASE.trim();
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { cwd: rootDir, encoding: 'utf8' }).trim();
+    if (sha) return `mycost-frontend@${sha}`;
+  } catch {
+    // Fallback when building outside a git checkout.
+  }
+  return '';
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, rootDir, '');
+  const sentryAuthToken = (process.env.SENTRY_AUTH_TOKEN || env.SENTRY_AUTH_TOKEN || '').trim();
+  const sentryRelease = resolveFrontendRelease();
+
+  return {
+    appType: 'mpa',
+    base: './',
+    define: {
+      __SENTRY_RELEASE__: JSON.stringify(sentryRelease),
     },
-  },
+    plugins: [
+      aisSyncStaticAndImportmapPlugin(importmapTable),
+      // Put Sentry Vite plugin last: automatically generates hidden source maps,
+      // injects Debug IDs, uploads to cost-12/mycost-frontend, and removes .map files
+      // from dist/ whenever SENTRY_AUTH_TOKEN is configured.
+      ...(sentryAuthToken
+        ? [
+            sentryVitePlugin({
+              org: 'cost-12',
+              project: 'mycost-frontend',
+              authToken: sentryAuthToken,
+              release: sentryRelease ? { name: sentryRelease } : undefined,
+            }),
+          ]
+        : []),
+    ],
+    optimizeDeps: {
+      noDiscovery: true,
+      include: ['@sentry/browser'],
+    },
+    server: {
+      port: 3000,
+      host: '0.0.0.0',
+    },
+    build: {
+      assetsInlineLimit: 0,
+      rollupOptions: {
+        input: htmlInputs,
+        external: (id: string) => resolveImportmapSpecifier(id, importmapTable) !== null,
+      },
+    },
+  };
 });

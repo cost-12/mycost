@@ -57,15 +57,26 @@ export interface WorkerExportedHandler<E = Env> {
   ): void | Promise<void>;
 }
 
+export interface WorkerVersionMetadata {
+  readonly id: string;
+  readonly tag?: string;
+  readonly timestamp?: string;
+}
+
 export interface Env {
   DB: D1Database;
   ASSETS?: AssetsFetcher;
+  CF_VERSION_METADATA?: WorkerVersionMetadata;
   ADMIN_SECRET: string;
   APIFY_API_TOKEN?: string;
   ALERT_WEBHOOK_URL?: string;
   ALERT_COOLDOWN_HOURS?: string;
   ALLOWED_ORIGIN?: string;
   PUBLIC_DEALS_CACHE_TTL?: string;
+  SENTRY_DSN?: string;
+  SENTRY_ENVIRONMENT?: string;
+  SENTRY_RELEASE?: string;
+  SENTRY_TRACES_SAMPLE_RATE?: string;
 }
 
 declare global {

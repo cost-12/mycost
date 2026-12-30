@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import type {
   Env,
   WorkerExecutionContext,
@@ -58,6 +59,19 @@ const DEALS_CACHE_KEY_PATH = "/__cache/curated-deals-v1";
 const GITHUB_CACHE_TTL_SECS = 3600;
 const IMAGE_PROXY_CACHE_TTL_SECS = 86400;
 const CRON_SCHEDULE = "0 12 * * *";
+const CRON_MONITOR_SLUGS: Record<string, string> = {
+  [CRON_SCHEDULE]: "mycost-deals-auto-track",
+};
+
+function resolveSentryTracesSampleRate(raw: string | undefined, environment: string): number {
+  if (raw !== undefined && raw.trim() !== "") {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
+      return parsed;
+    }
+  }
+  return environment === "development" ? 1.0 : 0.1;
+}
 const DEFAULT_PUBLIC_ORIGIN = "https://mycost.apps-6a2.workers.dev";
 
 const ALLOWED_IMAGE_PROXY_HOST_PATTERNS: RegExp[] = [
@@ -504,7 +518,7 @@ async function readJsonBody<T>(request: Request): Promise<T> {
   return (await request.json()) as T;
 }
 
-export default {
+const workerHandler: WorkerExportedHandler<Env> = {
   async fetch(
     request: Request,
     env: Env,
@@ -1010,6 +1024,11 @@ export default {
         message.includes("permitid")
           ? 400
           : 500;
+      if (status >= 500) {
+        Sentry.captureException(error, {
+          tags: { pathname, method },
+        });
+      }
       return errorResponse(message, status, corsHeaders);
     }
   },
@@ -1017,16 +1036,41 @@ export default {
   async scheduled(
     controller: WorkerScheduledController,
     env: Env,
-    ctx: WorkerExecutionContext
+    _ctx: WorkerExecutionContext
   ): Promise<void> {
     logInfo("worker_cron_triggered", {
       cron: controller.cron,
       scheduledTime: new Date(controller.scheduledTime).toISOString(),
     });
-    ctx.waitUntil(
-      runScheduledAutoTrack(env, DEFAULT_PUBLIC_ORIGIN).catch((err) => {
-        logError("worker_cron_failed", err, { cron: controller.cron });
-      })
-    );
+    try {
+      await runScheduledAutoTrack(env, DEFAULT_PUBLIC_ORIGIN);
+    } catch (err) {
+      logError("worker_cron_failed", err, { cron: controller.cron });
+      Sentry.captureException(err, { tags: { cron: controller.cron } });
+      throw err;
+    }
   },
-} satisfies WorkerExportedHandler<Env>;
+};
+
+export default Sentry.withSentry(
+  (env: Env) => {
+    const dsn = (env.SENTRY_DSN || "").trim();
+    if (!dsn) return undefined;
+    const environment = (
+      env.SENTRY_ENVIRONMENT || (env.CF_VERSION_METADATA?.id ? "production" : "development")
+    ).trim();
+    const release = (env.SENTRY_RELEASE || env.CF_VERSION_METADATA?.id || "").trim();
+    return {
+      dsn,
+      environment,
+      ...(release ? { release } : {}),
+      tracesSampleRate: resolveSentryTracesSampleRate(env.SENTRY_TRACES_SAMPLE_RATE, environment),
+      integrations: [
+        Sentry.cronTriggersIntegration({
+          monitorSlug: (cron) => CRON_MONITOR_SLUGS[cron],
+        }),
+      ],
+    };
+  },
+  workerHandler as unknown as Parameters<typeof Sentry.withSentry<Env>>[1]
+);
