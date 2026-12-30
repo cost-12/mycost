@@ -42,8 +42,19 @@ export interface WorkerExecutionContext {
   passThroughOnException(): void;
 }
 
+export interface WorkerScheduledController {
+  readonly scheduledTime: number;
+  readonly cron: string;
+  noRetry(): void;
+}
+
 export interface WorkerExportedHandler<E = Env> {
   fetch?(request: Request, env: E, ctx: WorkerExecutionContext): Response | Promise<Response>;
+  scheduled?(
+    controller: WorkerScheduledController,
+    env: E,
+    ctx: WorkerExecutionContext
+  ): void | Promise<void>;
 }
 
 export interface Env {
@@ -51,6 +62,8 @@ export interface Env {
   ASSETS?: AssetsFetcher;
   ADMIN_SECRET: string;
   APIFY_API_TOKEN?: string;
+  ALERT_WEBHOOK_URL?: string;
+  ALERT_COOLDOWN_HOURS?: string;
   ALLOWED_ORIGIN?: string;
   PUBLIC_DEALS_CACHE_TTL?: string;
 }

@@ -18,18 +18,19 @@ O projeto combina:
 
 | Caminho | Função técnica |
 | --- | --- |
-| `index.html` | Monólito do front-end (~7.880 linhas): SEO/meta, pre-paint script, CSS completo (2 temas), shell HTML, dicionário `I18N`, `DATA` e engine `APP`. |
-| `worker/index.ts` | Roteador HTTP do Cloudflare Worker (`/api/health`, `/api/deals`, `/api/github`, `/api/admin/*` e fallback para `env.ASSETS`). |
-| `worker/deals-store.ts` | Camada de acesso e transações em lote (`env.DB.batch`) no Cloudflare D1 + rotina de higienização `canonicalizeExistingDatabaseRecords`. |
+| `index.html` | Monólito do front-end (~8.570 linhas): SEO/meta, pre-paint script, CSS completo (2 temas), shell HTML, dicionário `I18N`, `DATA` e engine `APP` (incl. comparação lado a lado, exportação JSON e painel de alertas). |
+| `worker/index.ts` | Roteador HTTP + handler `scheduled()` (Cron Trigger) do Cloudflare Worker (`/api/health`, `/api/deals`, `/api/github`, `/api/admin/*` e fallback para `env.ASSETS`). |
+| `worker/alerts.ts` | Motor de avaliação de queda/preço-alvo, deduplicação por cooldown (`ALERT_COOLDOWN_HOURS`), persistência em `price_alerts` e envio de Webhook (Discord Embed, Telegram Bot API ou JSON/Slack). |
+| `worker/deals-store.ts` | Camada de acesso e transações em lote (`env.DB.batch`) no Cloudflare D1 + listagem `auto_track` + rotina `canonicalizeExistingDatabaseRecords`. |
 | `worker/link-parser.ts` | Detecção de plataforma, canonicalização de URLs (remoção de tracking/UTM/ASIN), formatação inteligente de títulos (`formatSmartTitle`) e parser público OG/JSON-LD com proteção SSRF. |
 | `worker/apify-client.ts` | Cliente da API Apify (`run-sync-get-dataset-items`) para busca e extração em OLX, Mercado Livre, Amazon BR e Shopee BR. |
 | `worker/security.ts` | Allowlist de CORS, headers de segurança HTTP (`applySecurityHeaders`, `jsonResponse`), logs JSON estruturados e autenticação `ADMIN_SECRET` em tempo constante (SHA-256 + `timingSafeEqual`). |
-| `worker/types.ts` / `worker/env.d.ts` | Tipos de domínio (`CuratedProductWithDetails`, ofertas, snapshots) e tipagem dos bindings do Worker (`DB`, `ASSETS`, secrets). |
-| `migrations/0001_curated_deals.sql` | Schema inicial do Cloudflare D1 (`curated_products`, `product_offers`, `price_snapshots` e índices). |
-| `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas (`ALLOWED_ORIGIN`, `PUBLIC_DEALS_CACHE_TTL`). |
+| `worker/types.ts` / `worker/env.d.ts` | Tipos de domínio (`CuratedDealDTO`, ofertas, snapshots, `PriceAlertRow`) e tipagem dos bindings/handlers do Worker (`DB`, `ASSETS`, `scheduled`, secrets). |
+| `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql` (schema base) e `0002_auto_track_alerts.sql` (`auto_track`, cooldown e `price_alerts`). |
+| `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces), Cron Trigger (`0 12 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas. |
 | `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
 | `src/assets/images/` | Backdrops otimizados em WebP (1376×768) do tema `liquid` (`liquid_blur_ambient_*.webp` ~23 KB e `liquid_blur_hero_*.webp` ~35 KB). |
-| `public/favicon.ico` | Favicon estático único (copiado automaticamente pelo Vite para `dist/favicon.ico`). |
+| `public/` | `favicon.ico` único e `_headers` (cabeçalhos de segurança HTTP e cache imutável `/assets/*` aplicados diretamente pela borda do Workers Static Assets). |
 | `package.json` / `tsconfig*.json` | Scripts de build, checagem de tipos (`tsconfig.json` + `tsconfig.worker.json`) e comandos Wrangler. |
 | `.env.example` / `.gitignore` | Template de variáveis/secrets locais e exclusões de build/segredos (`dist/`, `.wrangler/`, `.dev.vars`). |
 | `.github/ISSUE_TEMPLATE/` | Formulários estruturados do GitHub Issues (`improvement.yml`, `bug.yml`, `config.yml`). |
@@ -63,7 +64,9 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | Nome | Tipo | Origem | Função |
 | --- | --- | --- | --- |
 | `ADMIN_SECRET` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Chave Bearer exigida em todas as rotas `/api/admin/*`. |
-| `APIFY_API_TOKEN` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Token da Apify usado em `/api/admin/parse-link`, `/api/admin/apify/search` e `/api/admin/products/:id/refresh-apify`. |
+| `APIFY_API_TOKEN` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Token da Apify usado em `/api/admin/parse-link`, `/api/admin/apify/search`, `/api/admin/products/:id/refresh-apify` e Cron `auto_track`. |
+| `ALERT_WEBHOOK_URL` | Secret (Runtime, opcional) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Webhook Discord, Telegram Bot API (`sendMessage?chat_id=...`) ou JSON/Slack para alertas de preço-alvo ou queda ≥ 10%. |
+| `ALERT_COOLDOWN_HOURS` | Var (`wrangler.jsonc`) | `"24"` | Janela mínima de deduplicação (horas) entre alertas do mesmo produto (furada apenas se cair mais ≥ 5%). |
 | `ALLOWED_ORIGIN` | Var (`wrangler.jsonc`) | `https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787` | Lista CSV de origens permitidas em CORS (sempre reflete apenas uma origem válida por resposta). |
 | `PUBLIC_DEALS_CACHE_TTL` | Var (`wrangler.jsonc`) | `"300"` | TTL em segundos do cache de borda em `GET /api/deals`. |
 
@@ -95,34 +98,38 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 
 ## 4. Backend Edge: Rotas API, D1 e Apify
 
-### Rotas Públicas
+### Rotas Públicas (`GET` e `HEAD`)
 
 | Método e Rota | Cache | Descrição |
 | --- | --- | --- |
-| `GET /api/health` | `no-store` | Checagem rápida de saúde do Worker + disponibilidade de `DB` (`SELECT 1`). |
-| `GET /api/deals` | Edge Cache (`s-maxage=300`, `stale-while-revalidate=600`) | Retorna lista completa de produtos curados com ofertas ativas e histórico de preços do D1. Invalidado automaticamente após mutações admin. |
-| `GET /api/github?handle=<user>` | Edge Cache (`s-maxage=3600`, `stale-while-revalidate=7200`) | Proxy cacheado para `api.github.com/users/{handle}` + `/repos?sort=updated&per_page=12`, evitando rate-limit de 60 req/h por IP no navegador. |
+| `GET/HEAD /api/health` | `no-store` | Checagem rápida de saúde do Worker. |
+| `GET/HEAD /api/deals` | Edge Cache (`s-maxage=300`, `stale-while-revalidate=600`) | Retorna lista completa de produtos curados com ofertas ativas e histórico de preços do D1. Invalidado automaticamente após mutações admin ou Cron. |
+| `GET/HEAD /api/github?handle=<user>` | Edge Cache (`s-maxage=3600`, `stale-while-revalidate=7200`) | Proxy cacheado para `api.github.com/users/{handle}` + `/repos?sort=updated&per_page=12`, evitando rate-limit de 60 req/h por IP no navegador. |
 
 ### Rotas Administrativas (`Authorization: Bearer <ADMIN_SECRET>` ou `X-Admin-Secret`)
 
 | Método e Rota | Descrição |
 | --- | --- |
-| `GET /api/admin/capabilities` | Valida o token admin e informa se `APIFY_API_TOKEN` está ativo e quais plataformas estão habilitadas. |
+| `GET /api/admin/capabilities` | Valida o token admin e informa status de Apify, Webhook, agenda Cron (`0 12 * * *`) e contagem de itens `auto_track`. |
+| `GET /api/admin/alerts` | Lista os últimos alertas registrados em `price_alerts` com status de entrega Webhook e cooldown vigente. |
+| `POST /api/admin/alerts/test` | Dispara uma notificação de teste para `ALERT_WEBHOOK_URL` (Discord/Telegram/JSON). |
+| `POST /api/admin/cron/run` | Executa sob demanda a rotina agendada de re-checagem Apify nos produtos com `auto_track = 1`. |
 | `POST /api/admin/parse-link` | Detecta plataforma/condição, canonicaliza URL, tenta extrair metadados OG/JSON-LD e recorre à Apify quando `use_apify: true` ou preço ausente. |
 | `POST /api/admin/apify/search` | Busca anúncios em lote via Apify (`OLX`, `Mercado Livre`, `Amazon`, `Shopee`), com filtros de condição, UF e ordenação. |
 | `POST /api/admin/maintenance/canonicalize` | Higieniza registros existentes no D1: limpa URLs com tracking, remove textos placeholder legados e aplica `formatSmartTitle` em títulos em caixa baixa. |
-| `GET/POST /api/admin/products` | Lista todos os produtos (incluindo inativos) ou cria produto + ofertas + snapshots iniciais em transação `DB.batch`. |
-| `PATCH/DELETE /api/admin/products/:id` | Atualiza metadados/status/veredito ou remove produto em cascata (`ON DELETE CASCADE`). |
+| `GET/POST /api/admin/products` | Lista todos os produtos (incluindo inativos) ou cria produto (com opt-in `auto_track`) + ofertas + snapshots iniciais em transação `DB.batch`. |
+| `PATCH/DELETE /api/admin/products/:id` | Atualiza metadados/status/veredito/`auto_track` ou remove produto em cascata (`ON DELETE CASCADE`). |
 | `POST /api/admin/products/:id/offers` | Adiciona oferta de outra plataforma ao produto e registra snapshot inicial. |
-| `POST /api/admin/products/:id/refresh-apify` | Reconsulta ofertas ativas do produto via Apify, registra novos snapshots quando o preço varia e preenche `image_url` ausente. |
+| `POST /api/admin/products/:id/refresh-apify` | Reconsulta ofertas ativas do produto via Apify, registra novos snapshots quando o preço varia, preenche `image_url` ausente e avalia alertas Webhook. |
 | `PATCH/DELETE /api/admin/offers/:id` | Edita oferta (gravando snapshot automático quando o preço muda) ou exclui oferta. |
 | `POST /api/admin/products/:id/snapshots` / `DELETE /api/admin/snapshots/:id` | Registra ou remove cotações históricas manuais por período (`YYYY-MM-DD`). |
 
-### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql`)
+### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` + `0002_auto_track_alerts.sql`)
 
-- **`curated_products`**: `id`, `name`, `category`, `condition_scope` (`used|new|refurbished|mixed`), `status` (`pesquisando|promocao|comprado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_public`, `created_at`, `updated_at`.
+- **`curated_products`**: `id`, `name`, `category`, `condition_scope` (`new|used|both`), `status` (`promocao|pesquisando|comprado|arquivado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_featured`, `auto_track` (opt-in Cron), `last_alerted_at`, `last_alerted_price`, `created_at`, `updated_at`.
 - **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
 - **`price_snapshots`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `platform`, `condition`, `price`, `recorded_at`, `note`, `created_at`.
+- **`price_alerts`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `alert_type` (`target_reached|price_drop|test`), `previous_price`, `new_price`, `target_price`, `drop_pct`, `platform`, `url`, `delivered`, `delivery_error`, `created_at`.
 
 ### Apify Store Actors (`worker/apify-client.ts`)
 
@@ -162,7 +169,7 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 
 ## 6. Segurança e Sanitização
 
-- **HTTP Security Headers** (`worker/security.ts`): todas as respostas da API e assets estáticos recebem `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` e `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- **HTTP Security Headers** (`public/_headers` + `worker/security.ts`): respostas estáticas recebem cabeçalhos de segurança diretamente na borda via `dist/_headers` (além de cache imutável em `/assets/*`), e todas as respostas da API recebem `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` e `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
 - **CORS restrito**: `ALLOWED_ORIGIN` aceita múltiplas origens separadas por vírgula e responde sempre com uma única origem válida + `Vary: Origin`.
 - **Autenticação Admin**: validação de `ADMIN_SECRET` via digest SHA-256 + `crypto.subtle.timingSafeEqual` (sem suporte a segredo via query string).
 - **Proteção SSRF (`worker/link-parser.ts`)**: `parsePublicLinkMetadata` permite apenas `http:`/`https:`, bloqueia IPs privados/loopback/link-local e limita o corpo HTML lido a 256 KB.
@@ -198,8 +205,7 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 
 O acompanhamento evolutivo do projeto é gerido via **GitHub Issues** (`cost-12/mycost`, Milestone `v1.1 — Evolução Curadoria & Hub`):
 
+- **Issue `#1` (Ação operacional pendente em produção)**: a rota `POST /api/admin/maintenance/canonicalize` e o botão **Higienizar D1** já estão em produção; basta acioná-lo no painel Admin para normalizar os 3 registros legados no D1.
+- **Issues `#2` e `#3`**: implementadas no código (Cron Apify opt-in `auto_track` + alertas Webhook com cooldown em `migrations/0002_auto_track_alerts.sql`; comparação lado a lado de 2–3 produtos e exportação JSON). Requer aplicar a migração `0002` no D1 remoto (`npm run db:migrate:remote`) e, opcionalmente, cadastrar o segredo `ALERT_WEBHOOK_URL`.
 - **Cobertura de `npm run lint`**: valida TypeScript de `vite.config.ts` e `worker/*.ts`, mas o JavaScript inline de `index.html` não é checado pelo `tsc` (validar via build + parser de scripts/browser).
-- **Re-checagem agendada (Issue `#2`)**: adicionar Cron Trigger no `wrangler.jsonc` para atualizar preços via Apify periodicamente e disparar alertas via Webhook (Discord/Telegram).
-- **Comparação lado a lado e exportação JSON (Issue `#3`)**: permitir selecionar 2–3 produtos da vitrine para tabela comparativa direta e exportar snapshot da curadoria.
-- **Paridade i18n no painel Admin**: algumas mensagens operacionais do modo Admin/Apify na seção `#achados` ainda estão fixas em `pt-BR`.
 - **Fontes externas**: `Inter Tight` e `JetBrains Mono` dependem de `fonts.googleapis.com` (com fallback automático para fontes de sistema offline).

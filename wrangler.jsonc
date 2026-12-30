@@ -29,8 +29,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "triggers": {
+    "crons": ["0 12 * * *"]
+  },
   "vars": {
     "ALLOWED_ORIGIN": "https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787",
-    "PUBLIC_DEALS_CACHE_TTL": "300"
+    "PUBLIC_DEALS_CACHE_TTL": "300",
+    "ALERT_COOLDOWN_HOURS": "24"
   }
 }

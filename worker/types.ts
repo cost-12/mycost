@@ -32,6 +32,9 @@ export interface CuratedProductRow {
   verdict: string | null;
   image_url: string | null;
   is_featured: number;
+  auto_track?: number;
+  last_alerted_at?: string | null;
+  last_alerted_price?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -89,11 +92,33 @@ export interface CuratedDealDTO {
   verdict: string | null;
   image_url: string | null;
   is_featured: boolean;
+  auto_track: boolean;
+  last_alerted_at: string | null;
+  last_alerted_price: number | null;
   created_at: string;
   updated_at: string;
   offers: ProductOfferRow[];
   history: PriceSnapshotRow[];
   stats: CuratedDealStats;
+}
+
+export type PriceAlertType = "target_reached" | "price_drop" | "test";
+
+export interface PriceAlertRow {
+  id: string;
+  product_id: string;
+  product_name?: string;
+  offer_id: string | null;
+  alert_type: PriceAlertType;
+  previous_price: number | null;
+  new_price: number;
+  target_price: number | null;
+  drop_pct: number | null;
+  platform: string;
+  url: string | null;
+  delivered: number;
+  delivery_error: string | null;
+  created_at: string;
 }
 
 export interface ParsedLinkMetadata {
@@ -140,6 +165,7 @@ export interface CreateProductInput {
   verdict?: string;
   image_url?: string;
   is_featured?: boolean;
+  auto_track?: boolean;
   offers?: CreateOfferInput[];
   history?: CreateSnapshotInput[];
 }
@@ -156,6 +182,7 @@ export interface UpdateProductInput {
   verdict?: string | null;
   image_url?: string | null;
   is_featured?: boolean;
+  auto_track?: boolean;
 }
 
 export interface UpdateOfferInput {

@@ -1,4 +1,15 @@
-import type { Env, WorkerExecutionContext, WorkerExportedHandler } from "./env.d.ts";
+import type {
+  Env,
+  WorkerExecutionContext,
+  WorkerExportedHandler,
+  WorkerScheduledController,
+} from "./env.d.ts";
+import {
+  evaluatePriceAlertCandidate,
+  listRecentPriceAlerts,
+  recordAndDispatchAlert,
+  sendWebhookNotification,
+} from "./alerts.ts";
 import {
   APIFY_ACTORS,
   extractSingleUrlViaApify,
@@ -14,6 +25,7 @@ import {
   deleteCuratedProduct,
   deleteOffer,
   deletePriceSnapshot,
+  listAutoTrackedDeals,
   listCuratedDeals,
   updateCuratedProduct,
   updateOffer,
@@ -37,12 +49,194 @@ import {
   type CreateOfferInput,
   type CreateProductInput,
   type CreateSnapshotInput,
+  type CuratedDealDTO,
   type UpdateOfferInput,
   type UpdateProductInput,
 } from "./types.ts";
 
 const DEALS_CACHE_KEY_PATH = "/__cache/curated-deals-v1";
 const GITHUB_CACHE_TTL_SECS = 3600;
+const CRON_SCHEDULE = "0 12 * * *";
+const DEFAULT_PUBLIC_ORIGIN = "https://mycost.apps-6a2.workers.dev";
+
+function maybeStripBodyForHead(response: Response, method: string): Response {
+  if (method !== "HEAD") return response;
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
+interface ProductApifyRefreshSummary {
+  product_id: string;
+  product_name: string;
+  checked_offers: number;
+  updated_offers: number;
+  image_backfilled: boolean;
+  alerts_triggered: number;
+  alerts_delivered: number;
+  errors: Array<{ offer_id: string; platform: string; reason: string }>;
+}
+
+async function refreshProductOffersViaApify(
+  target: CuratedDealDTO,
+  env: Env,
+  sourceLabel: "Apify" | "Cron Apify" = "Apify"
+): Promise<ProductApifyRefreshSummary> {
+  let updatedOffers = 0;
+  let backfilledImageUrl: string | null = target.image_url;
+  let alertsTriggered = 0;
+  let alertsDelivered = 0;
+  const errors: Array<{ offer_id: string; platform: string; reason: string }> = [];
+
+  const cooldownHours = Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24"));
+  let currentLastAlertedAt = target.last_alerted_at;
+  let currentLastAlertedPrice = target.last_alerted_price;
+  let currentStatus = target.status;
+
+  for (const offer of target.offers) {
+    if (!isApifySupportedPlatform(offer.platform)) continue;
+    try {
+      const meta = await extractSingleUrlViaApify(offer.url, env);
+      if (meta && !backfilledImageUrl && meta.image_url) {
+        backfilledImageUrl = meta.image_url;
+        await updateCuratedProduct(target.id, { image_url: backfilledImageUrl }, env);
+      }
+      if (meta && meta.price !== null && meta.price > 0) {
+        const previousPrice = offer.current_price;
+        const updatedOffer = await updateOffer(
+          offer.id,
+          {
+            current_price: meta.price,
+            snapshot_note: `Atualizado via ${sourceLabel} (${offer.platform})`,
+          },
+          env
+        );
+        updatedOffers++;
+
+        const evaluation = evaluatePriceAlertCandidate(
+          {
+            target_price: target.target_price,
+            last_alerted_at: currentLastAlertedAt,
+            last_alerted_price: currentLastAlertedPrice,
+            stats: target.stats,
+          },
+          meta.price,
+          previousPrice,
+          { cooldownHours }
+        );
+
+        if (evaluation.shouldAlert && updatedOffer) {
+          const { alert, dispatch } = await recordAndDispatchAlert(
+            target,
+            updatedOffer,
+            evaluation,
+            env
+          );
+          alertsTriggered++;
+          if (dispatch.delivered) alertsDelivered++;
+          currentLastAlertedAt = alert.created_at;
+          currentLastAlertedPrice = evaluation.newPrice;
+
+          if (evaluation.alertType === "target_reached" && currentStatus === "pesquisando") {
+            currentStatus = "promocao";
+            await updateCuratedProduct(target.id, { status: "promocao" }, env);
+          }
+        }
+      }
+    } catch (err) {
+      errors.push({
+        offer_id: offer.id,
+        platform: offer.platform,
+        reason: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return {
+    product_id: target.id,
+    product_name: target.name,
+    checked_offers: target.offers.length,
+    updated_offers: updatedOffers,
+    image_backfilled: Boolean(!target.image_url && backfilledImageUrl),
+    alerts_triggered: alertsTriggered,
+    alerts_delivered: alertsDelivered,
+    errors,
+  };
+}
+
+async function runScheduledAutoTrack(
+  env: Env,
+  cacheOrigin: string = DEFAULT_PUBLIC_ORIGIN
+): Promise<{
+  ran: boolean;
+  skipped_reason?: string;
+  tracked_products: number;
+  updated_offers: number;
+  alerts_triggered: number;
+  alerts_delivered: number;
+  results: ProductApifyRefreshSummary[];
+}> {
+  if (!env.APIFY_API_TOKEN?.trim()) {
+    logInfo("cron_auto_track_skipped", { reason: "missing_apify_token" });
+    return {
+      ran: false,
+      skipped_reason: "APIFY_API_TOKEN não configurado no Worker.",
+      tracked_products: 0,
+      updated_offers: 0,
+      alerts_triggered: 0,
+      alerts_delivered: 0,
+      results: [],
+    };
+  }
+
+  const tracked = await listAutoTrackedDeals(env, 10);
+  if (tracked.length === 0) {
+    logInfo("cron_auto_track_empty", { tracked_products: 0 });
+    return {
+      ran: true,
+      tracked_products: 0,
+      updated_offers: 0,
+      alerts_triggered: 0,
+      alerts_delivered: 0,
+      results: [],
+    };
+  }
+
+  const results: ProductApifyRefreshSummary[] = [];
+  let updatedOffers = 0;
+  let alertsTriggered = 0;
+  let alertsDelivered = 0;
+
+  for (const deal of tracked) {
+    const summary = await refreshProductOffersViaApify(deal, env, "Cron Apify");
+    results.push(summary);
+    updatedOffers += summary.updated_offers;
+    alertsTriggered += summary.alerts_triggered;
+    alertsDelivered += summary.alerts_delivered;
+  }
+
+  if (updatedOffers > 0 || alertsTriggered > 0) {
+    await invalidatePublicDealsCache(cacheOrigin);
+  }
+
+  logInfo("cron_auto_track_completed", {
+    tracked_products: tracked.length,
+    updated_offers: updatedOffers,
+    alerts_triggered: alertsTriggered,
+    alerts_delivered: alertsDelivered,
+  });
+
+  return {
+    ran: true,
+    tracked_products: tracked.length,
+    updated_offers: updatedOffers,
+    alerts_triggered: alertsTriggered,
+    alerts_delivered: alertsDelivered,
+    results,
+  };
+}
 
 async function handleCachedGitHubProfile(
   request: Request,
@@ -215,24 +409,30 @@ export default {
       // ======================================================================
       // Health Check
       // ======================================================================
-      if (pathname === "/api/health" && method === "GET") {
-        return jsonResponse(
-          { ok: true, service: "mycost-curated-deals", timestamp: new Date().toISOString() },
-          { headers: { "Cache-Control": "no-store" } },
-          corsHeaders
+      if (pathname === "/api/health" && (method === "GET" || method === "HEAD")) {
+        return maybeStripBodyForHead(
+          jsonResponse(
+            { ok: true, service: "mycost-curated-deals", timestamp: new Date().toISOString() },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          ),
+          method
         );
       }
 
       // ======================================================================
       // Public Curated Deals Showcase & Edge-Cached GitHub Profile
       // ======================================================================
-      if (pathname === "/api/deals" && method === "GET") {
-        return handlePublicDeals(request, env, ctx, corsHeaders);
+      if (pathname === "/api/deals" && (method === "GET" || method === "HEAD")) {
+        return maybeStripBodyForHead(await handlePublicDeals(request, env, ctx, corsHeaders), method);
       }
 
-      if (pathname === "/api/github" && method === "GET") {
+      if (pathname === "/api/github" && (method === "GET" || method === "HEAD")) {
         const handle = url.searchParams.get("handle") || "cost-12";
-        return handleCachedGitHubProfile(request, handle, ctx, corsHeaders);
+        return maybeStripBodyForHead(
+          await handleCachedGitHubProfile(request, handle, ctx, corsHeaders),
+          method
+        );
       }
 
       // ======================================================================
@@ -243,15 +443,65 @@ export default {
           return errorResponse("Token administrativo inválido ou ausente.", 401, corsHeaders);
         }
 
-        // GET /api/admin/capabilities — checks whether Apify extraction/search is configured
+        // GET /api/admin/capabilities — checks Apify, Webhook & Cron auto-track status
         if (pathname === "/api/admin/capabilities" && method === "GET") {
+          const tracked = await listAutoTrackedDeals(env, 100);
           return jsonResponse(
             {
               apify_enabled: Boolean(env.APIFY_API_TOKEN?.trim()),
               apify_platforms: Object.keys(APIFY_ACTORS),
               actors: APIFY_ACTORS,
+              webhook_enabled: Boolean(env.ALERT_WEBHOOK_URL?.trim()),
+              cooldown_hours: Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24")),
+              cron_schedule: CRON_SCHEDULE,
+              auto_track_count: tracked.length,
             },
             { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // GET /api/admin/alerts — lists recent price alerts from D1
+        if (pathname === "/api/admin/alerts" && method === "GET") {
+          const limit = Number(url.searchParams.get("limit") || "30");
+          const alerts = await listRecentPriceAlerts(env, Number.isFinite(limit) ? limit : 30);
+          return jsonResponse(
+            {
+              alerts,
+              count: alerts.length,
+              webhook_enabled: Boolean(env.ALERT_WEBHOOK_URL?.trim()),
+              cooldown_hours: Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24")),
+            },
+            { headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // POST /api/admin/alerts/test — sends a test notification to ALERT_WEBHOOK_URL
+        if (pathname === "/api/admin/alerts/test" && method === "POST") {
+          const dispatch = await sendWebhookNotification(env.ALERT_WEBHOOK_URL, {
+            alertType: "test",
+            productName: "MyCost Monitor — Teste de Integração",
+            platform: "Cloudflare Worker",
+            newPrice: 999.9,
+            previousPrice: 1199.9,
+            targetPrice: 1000,
+            dropPct: 17,
+            url: `${DEFAULT_PUBLIC_ORIGIN}/#achados`,
+          });
+          return jsonResponse(
+            dispatch,
+            { status: dispatch.delivered ? 200 : 400, headers: { "Cache-Control": "no-store" } },
+            corsHeaders
+          );
+        }
+
+        // POST /api/admin/cron/run — manually triggers the scheduled auto_track Apify check
+        if (pathname === "/api/admin/cron/run" && method === "POST") {
+          const summary = await runScheduledAutoTrack(env, request.url);
+          return jsonResponse(
+            summary,
+            { status: summary.ran ? 200 : 503, headers: { "Cache-Control": "no-store" } },
             corsHeaders
           );
         }
@@ -366,7 +616,7 @@ export default {
           return jsonResponse(summary, { headers: { "Cache-Control": "no-store" } }, corsHeaders);
         }
 
-        // POST /api/admin/products/:id/refresh-apify — updates prices (and backfills image_url) via Apify
+        // POST /api/admin/products/:id/refresh-apify — updates prices, backfills image_url & evaluates alerts
         const refreshMatch = pathname.match(/^\/api\/admin\/products\/([a-zA-Z0-9-]+)\/refresh-apify$/);
         if (refreshMatch && method === "POST") {
           if (!env.APIFY_API_TOKEN?.trim()) {
@@ -380,47 +630,10 @@ export default {
             return errorResponse("Produto não encontrado.", 404, corsHeaders);
           }
 
-          let updatedOffers = 0;
-          let backfilledImageUrl: string | null = target.image_url;
-          const errors: Array<{ offer_id: string; platform: string; reason: string }> = [];
-
-          for (const offer of target.offers) {
-            if (!isApifySupportedPlatform(offer.platform)) continue;
-            try {
-              const meta = await extractSingleUrlViaApify(offer.url, env);
-              if (meta && !backfilledImageUrl && meta.image_url) {
-                backfilledImageUrl = meta.image_url;
-                await updateCuratedProduct(productId, { image_url: backfilledImageUrl }, env);
-              }
-              if (meta && meta.price !== null && meta.price > 0) {
-                await updateOffer(
-                  offer.id,
-                  {
-                    current_price: meta.price,
-                    snapshot_note: `Atualizado via Apify (${offer.platform})`,
-                  },
-                  env
-                );
-                updatedOffers++;
-              }
-            } catch (err) {
-              errors.push({
-                offer_id: offer.id,
-                platform: offer.platform,
-                reason: err instanceof Error ? err.message : String(err),
-              });
-            }
-          }
-
+          const summary = await refreshProductOffersViaApify(target, env, "Apify");
           ctx.waitUntil(invalidatePublicDealsCache(request.url));
           return jsonResponse(
-            {
-              product_id: productId,
-              checked_offers: target.offers.length,
-              updated_offers: updatedOffers,
-              image_backfilled: Boolean(!target.image_url && backfilledImageUrl),
-              errors,
-            },
+            summary,
             { headers: { "Cache-Control": "no-store" } },
             corsHeaders
           );
@@ -465,6 +678,7 @@ export default {
               verdict: body.verdict,
               image_url: body.image_url,
               is_featured: body.is_featured,
+              auto_track: body.auto_track === true,
               offers: body.offers,
               history: body.history,
             },
@@ -674,5 +888,21 @@ export default {
           : 500;
       return errorResponse(message, status, corsHeaders);
     }
+  },
+
+  async scheduled(
+    controller: WorkerScheduledController,
+    env: Env,
+    ctx: WorkerExecutionContext
+  ): Promise<void> {
+    logInfo("worker_cron_triggered", {
+      cron: controller.cron,
+      scheduledTime: new Date(controller.scheduledTime).toISOString(),
+    });
+    ctx.waitUntil(
+      runScheduledAutoTrack(env, DEFAULT_PUBLIC_ORIGIN).catch((err) => {
+        logError("worker_cron_failed", err, { cron: controller.cron });
+      })
+    );
   },
 } satisfies WorkerExportedHandler<Env>;

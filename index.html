@@ -1743,6 +1743,138 @@ html:not(.motion-on) .btn-primary:hover::before {
   display: none;
 }
 
+.deal-compare-bar {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  background-color: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.deal-compare-bar[hidden] {
+  display: none;
+}
+
+.deal-compare-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.deal-compare-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--ink);
+  background-color: var(--sodium);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.deal-compare-pill button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.deal-card.is-comparing {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+.deal-chip-cron {
+  background-color: #E0F2FE;
+  color: var(--ink);
+}
+
+.compare-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ink);
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+  font-size: 0.84rem;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.16);
+  border-right: 1px solid rgba(10, 10, 10, 0.12);
+  vertical-align: top;
+  text-align: left;
+}
+
+.compare-table th:last-child,
+.compare-table td:last-child {
+  border-right: 0;
+}
+
+.compare-table tr:last-child th,
+.compare-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.compare-table th.compare-row-head {
+  width: 132px;
+  min-width: 118px;
+  background-color: rgba(10, 10, 10, 0.04);
+  font-weight: 600;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.compare-col-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compare-col-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.compare-winner-cell {
+  background-color: rgba(43, 166, 118, 0.12);
+}
+
+.alert-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.alert-log-row {
+  padding: 10px 12px;
+  border: 1px solid rgba(10, 10, 10, 0.22);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
 .status-label-static {
   cursor: default;
 }
@@ -1996,6 +2128,10 @@ dialog.raster-dialog {
   width: calc(100% - 24px);
   max-height: 88vh;
   overflow-y: auto;
+}
+
+dialog.raster-dialog.is-wide {
+  max-width: 1080px;
 }
 
 dialog.raster-dialog::backdrop {
@@ -3057,6 +3193,63 @@ html[data-theme="liquid"] .deal-chip-near {
   color: #FDE68A;
 }
 
+html[data-theme="liquid"] .deal-chip-cron {
+  border-color: rgba(0, 240, 255, 0.45);
+  background: rgba(0, 240, 255, 0.14);
+  color: #A5F3FC;
+}
+
+html[data-theme="liquid"] .deal-compare-bar {
+  border-radius: var(--r-md);
+  border: 1px solid rgba(0, 240, 255, 0.38);
+  background: linear-gradient(135deg, rgba(16, 22, 46, 0.88), rgba(10, 12, 24, 0.90));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--lq-fg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="liquid"] .deal-compare-pill {
+  border-radius: 999px;
+  border-color: rgba(0, 240, 255, 0.35);
+  background: rgba(0, 240, 255, 0.12);
+  color: #E0F2FE;
+}
+
+html[data-theme="liquid"] .deal-card.is-comparing {
+  outline: 1.5px solid rgba(0, 240, 255, 0.72);
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.28), 0 14px 36px rgba(0, 240, 255, 0.12);
+}
+
+html[data-theme="liquid"] .compare-table-wrap {
+  border-radius: var(--r-md);
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(7, 9, 18, 0.65);
+}
+
+html[data-theme="liquid"] .compare-table th,
+html[data-theme="liquid"] .compare-table td {
+  border-bottom-color: rgba(255, 255, 255, 0.10);
+  border-right-color: rgba(255, 255, 255, 0.08);
+  color: var(--lq-fg);
+}
+
+html[data-theme="liquid"] .compare-table th.compare-row-head {
+  background: rgba(255, 255, 255, 0.04);
+  color: #94A3B8;
+}
+
+html[data-theme="liquid"] .compare-winner-cell {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(0, 240, 255, 0.08));
+}
+
+html[data-theme="liquid"] .alert-log-row {
+  border-radius: var(--r-sm);
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(7, 9, 18, 0.56);
+  color: var(--lq-fg);
+}
+
 html[data-theme="liquid"] .deal-thumb {
   border-radius: var(--r-sm);
   border-color: rgba(255, 255, 255, 0.18);
@@ -3489,6 +3682,41 @@ const I18N = {
       modalAddPeriodHead: "+ Registrar preço de outro período (passado ou atual)",
       addOfferSubmit: "Adicionar oferta",
       addPeriodSubmit: "Registrar período",
+      compareSelect: "+ Comparar",
+      compareSelected: "✓ Comparando",
+      compareBarTitle: (n) => `Comparação lado a lado (${n}/3)`,
+      compareOpenBtn: (n) => `Comparar (${n})`,
+      compareClearBtn: "Limpar",
+      compareMaxHint: "Limite de 3 produtos atingido — remova 1 para trocar.",
+      compareNeedTwo: "Selecione pelo menos 2 produtos para comparar.",
+      compareModalKicker: "Comparação Lado a Lado",
+      compareModalTitle: (n) => `Comparativo entre ${n} produtos`,
+      compareRows: {
+        price: "Menor preço",
+        target: "Preço-alvo",
+        gap: "Distância p/ alvo",
+        bestStore: "Melhor loja",
+        spread: "Faixa / Economia",
+        condition: "Condição",
+        specs: "Especificações",
+        pros: "Prós",
+        cons: "Contras",
+        verdict: "Veredito",
+        history: "Histórico"
+      },
+      winnerBadge: "Menor preço",
+      exportJsonBtn: "Exportar JSON",
+      exportedOk: (n) => `Snapshot JSON exportado (${n} produtos).`,
+      autoTrackBadge: "Cron ativo",
+      autoTrackLabel: "Monitoramento automático (Cron diário Apify + alerta Webhook)",
+      cronRunBtn: "Checar Cron",
+      alertsBtn: "Alertas",
+      canonicalizeBtn: "Higienizar D1",
+      adminActive: "Admin ativo ✓",
+      adminToggle: "Admin",
+      adminUnlock: "Desbloquear Admin",
+      adminRevalidate: "Revalidar",
+      adminLogout: "Sair",
       statuses: {
         promocao: "Em promoção",
         pesquisando: "Pesquisando",
@@ -3728,6 +3956,41 @@ const I18N = {
       modalAddPeriodHead: "+ Record price for another period (past or current)",
       addOfferSubmit: "Add offer",
       addPeriodSubmit: "Log period",
+      compareSelect: "+ Compare",
+      compareSelected: "✓ Comparing",
+      compareBarTitle: (n) => `Side-by-side comparison (${n}/3)`,
+      compareOpenBtn: (n) => `Compare (${n})`,
+      compareClearBtn: "Clear",
+      compareMaxHint: "Limit of 3 products reached — remove 1 to swap.",
+      compareNeedTwo: "Select at least 2 products to compare.",
+      compareModalKicker: "Side-by-Side Comparison",
+      compareModalTitle: (n) => `Comparing ${n} products`,
+      compareRows: {
+        price: "Lowest price",
+        target: "Target price",
+        gap: "Gap to target",
+        bestStore: "Best store",
+        spread: "Range / Savings",
+        condition: "Condition",
+        specs: "Specs",
+        pros: "Pros",
+        cons: "Cons",
+        verdict: "Verdict",
+        history: "History"
+      },
+      winnerBadge: "Best price",
+      exportJsonBtn: "Export JSON",
+      exportedOk: (n) => `JSON snapshot exported (${n} products).`,
+      autoTrackBadge: "Auto-track",
+      autoTrackLabel: "Auto-track (Daily Apify Cron + Webhook alert)",
+      cronRunBtn: "Run Cron",
+      alertsBtn: "Alerts",
+      canonicalizeBtn: "Clean D1",
+      adminActive: "Admin on ✓",
+      adminToggle: "Admin",
+      adminUnlock: "Unlock Admin",
+      adminRevalidate: "Revalidate",
+      adminLogout: "Sign out",
       statuses: {
         promocao: "On sale",
         pesquisando: "Researching",
@@ -4357,10 +4620,14 @@ const APP = (() => {
     dealsQuery: "",
     dealsFormOpen: false,
     dealsDraftOffers: [],
+    dealsCompareIds: [],
+    dealsCompareHint: "",
     dealsAdminUnlocked: false,
     dealsAdminPanelOpen: false,
     dealsApiAvailable: false,
     dealsApifyEnabled: false,
+    dealsWebhookEnabled: false,
+    dealsAutoTrackCount: 0,
     dealsAdminStatusMsg: "",
     cleanups: []
   };
@@ -4691,7 +4958,8 @@ const APP = (() => {
     if (!inside) dialogEl.close();
   });
 
-  function openDetailDialog({ kicker, title, bodyHtml, footHtml }) {
+  function openDetailDialog({ kicker, title, bodyHtml, footHtml, wide }) {
+    dialogEl.classList.toggle("is-wide", Boolean(wide));
     document.getElementById("dialog-kicker").textContent = kicker;
     document.getElementById("dialog-title").textContent = title;
     document.getElementById("dialog-body").innerHTML = bodyHtml;
@@ -5132,7 +5400,7 @@ const APP = (() => {
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
               <button type="button" class="btn-text t-micro u-anim" id="deals-reset-btn" ${state.dealsAdminUnlocked && !state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.resetBtn)}</button>
               <button type="button" class="btn-primary btn-sm t-micro" id="deals-toggle-form" ${state.dealsAdminUnlocked ? "" : "hidden"}><span>${esc(state.dealsFormOpen ? t.deals.hideForm : t.deals.addToggle)}</span></button>
-              <button type="button" class="btn-outline btn-sm t-micro" id="deals-admin-toggle-btn">${state.dealsAdminUnlocked ? "Admin ativo ✓" : "Admin"}</button>
+              <button type="button" class="btn-outline btn-sm t-micro" id="deals-admin-toggle-btn">${esc(state.dealsAdminUnlocked ? t.deals.adminActive : t.deals.adminToggle)}</button>
             </div>
           </div>
         </div>
@@ -5141,10 +5409,13 @@ const APP = (() => {
           <div class="col-full">
             <div class="deal-admin-bar" id="deals-admin-bar" ${state.dealsAdminPanelOpen ? "" : "hidden"}>
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;">
-                <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker (ou vazio em modo offline)" style="flex:1;min-width:220px;max-width:340px;">
-                <button type="button" class="btn-primary btn-sm t-micro" id="deal-check-worker-btn"><span>${state.dealsAdminUnlocked ? "Revalidar" : "Desbloquear Admin"}</span></button>
-                <button type="button" class="btn-outline btn-sm t-micro" id="deal-canonicalize-d1-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>Higienizar D1</button>
-                <button type="button" class="btn-outline btn-sm t-micro" id="deal-admin-logout-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>Sair</button>
+                <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker (ou vazio em modo offline)" style="flex:1;min-width:220px;max-width:300px;">
+                <button type="button" class="btn-primary btn-sm t-micro" id="deal-check-worker-btn"><span>${esc(state.dealsAdminUnlocked ? t.deals.adminRevalidate : t.deals.adminUnlock)}</span></button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-export-json-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.exportJsonBtn)}</button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-cron-run-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.cronRunBtn)}</button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-alerts-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.alertsBtn)}</button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-canonicalize-d1-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.canonicalizeBtn)}</button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-admin-logout-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.adminLogout)}</button>
               </div>
               <span class="t-micro t-muted" id="deal-worker-status" aria-live="polite">${esc(state.dealsAdminStatusMsg)}</span>
             </div>
@@ -5269,12 +5540,24 @@ const APP = (() => {
                   <label class="t-micro fw-600" for="deal-verdict">${esc(t.deals.verdictLabel)}</label>
                   <input class="text-input" id="deal-verdict" type="text" placeholder="Opcional — exibido em destaque no card">
                 </div>
+                <div class="field-group" style="grid-column:1 / -1;">
+                  <label class="t-micro" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+                    <input type="checkbox" id="deal-auto-track">
+                    <span>${esc(t.deals.autoTrackLabel)}</span>
+                  </label>
+                </div>
               </div>
               <div style="margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                 <div id="deal-feedback" aria-live="polite"></div>
                 <button type="submit" class="btn-primary t-small"><span>${esc(t.deals.submitBtn)}</span></button>
               </div>
             </form>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="col-full">
+            <div class="deal-compare-bar" id="deals-compare-bar" hidden></div>
           </div>
         </div>
 
@@ -6708,6 +6991,9 @@ const APP = (() => {
       cons: d.cons || "",
       verdict: d.verdict || "",
       imageUrl: d.image_url || "",
+      autoTrack: Boolean(d.auto_track),
+      lastAlertedAt: d.last_alerted_at || null,
+      lastAlertedPrice: d.last_alerted_price ?? null,
       offers: (d.offers || []).map(o => ({
         id: o.id,
         platform: o.platform,
@@ -6761,10 +7047,346 @@ const APP = (() => {
     }
   }
 
+  function exportDealsAsJson(dealsList, filenameSuffix) {
+    const t = dict().deals;
+    const items = Array.isArray(dealsList) ? dealsList : state.deals;
+    const payload = {
+      exported_at: new Date().toISOString(),
+      source: state.dealsApiAvailable ? "cloudflare-d1" : "local-storage",
+      count: items.length,
+      deals: items
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = isoDateOffset(0);
+    link.href = blobUrl;
+    link.download = `mycost-achados${filenameSuffix ? "-" + filenameSuffix : ""}-${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    state.dealsAdminStatusMsg = t.exportedOk(items.length);
+    syncDealsAdminChrome();
+  }
+
+  function toggleDealCompare(dealId) {
+    const t = dict().deals;
+    const idx = state.dealsCompareIds.indexOf(dealId);
+    if (idx >= 0) {
+      state.dealsCompareIds.splice(idx, 1);
+      state.dealsCompareHint = "";
+    } else if (state.dealsCompareIds.length >= 3) {
+      state.dealsCompareHint = t.compareMaxHint;
+    } else {
+      state.dealsCompareIds.push(dealId);
+      state.dealsCompareHint = "";
+    }
+    renderDeals();
+  }
+
+  function renderDealsCompareBar() {
+    const bar = document.getElementById("deals-compare-bar");
+    if (!bar) return;
+    const t = dict().deals;
+    const validIds = state.dealsCompareIds.filter(id => state.deals.some(d => d.id === id));
+    state.dealsCompareIds = validIds;
+
+    if (validIds.length === 0) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+
+    const selectedDeals = validIds.map(id => state.deals.find(d => d.id === id)).filter(Boolean);
+    bar.hidden = false;
+    bar.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:220px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <span class="t-micro fw-600">${esc(t.compareBarTitle(selectedDeals.length))}</span>
+          ${state.dealsCompareHint ? `<span class="t-micro t-muted">${esc(state.dealsCompareHint)}</span>` : ""}
+        </div>
+        <div class="deal-compare-pills">
+          ${selectedDeals.map(d => `
+            <span class="deal-compare-pill">
+              <span>${esc(d.name.length > 32 ? d.name.slice(0, 32) + "…" : d.name)}</span>
+              <button type="button" data-compare-rm="${esc(d.id)}" aria-label="${esc(t.removeBtn)} ${esc(d.name)}">×</button>
+            </span>
+          `).join("")}
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <button type="button" class="btn-outline btn-sm t-micro" id="deals-compare-clear-btn">${esc(t.compareClearBtn)}</button>
+        <button type="button" class="btn-primary btn-sm t-micro" id="deals-compare-open-btn" ${selectedDeals.length < 2 ? "disabled" : ""}><span>${esc(t.compareOpenBtn(selectedDeals.length))}</span></button>
+      </div>
+    `;
+
+    bar.querySelectorAll("[data-compare-rm]").forEach(btn => {
+      btn.addEventListener("click", () => toggleDealCompare(btn.dataset.compareRm));
+    });
+
+    const clearBtn = document.getElementById("deals-compare-clear-btn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        state.dealsCompareIds = [];
+        state.dealsCompareHint = "";
+        renderDeals();
+      });
+    }
+
+    const openBtn = document.getElementById("deals-compare-open-btn");
+    if (openBtn) {
+      openBtn.addEventListener("click", () => openSideBySideComparisonModal());
+    }
+  }
+
+  function openSideBySideComparisonModal() {
+    const t = dict().deals;
+    const selected = state.dealsCompareIds
+      .map(id => state.deals.find(d => d.id === id))
+      .filter(Boolean);
+    if (selected.length < 2) {
+      state.dealsCompareHint = t.compareNeedTwo;
+      renderDealsCompareBar();
+      return;
+    }
+
+    const entries = selected.map(deal => ({ deal, stats: computeDealStats(deal) }));
+    const validPrices = entries.map(e => e.stats.bestPrice).filter(v => Number.isFinite(v) && v > 0);
+    const minOverallPrice = validPrices.length ? Math.min(...validPrices) : null;
+    const winnerEntry = entries.find(e => minOverallPrice !== null && e.stats.bestPrice === minOverallPrice) || entries[0];
+    const winnerBestOffer = winnerEntry.stats.offers[0];
+    const winnerHref = (winnerBestOffer && safeUrl(winnerBestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(winnerEntry.deal.name)}`;
+
+    const colsHeaderHtml = entries.map(({ deal, stats }) => {
+      const safeThumb = deal.imageUrl ? safeUrl(deal.imageUrl) : "";
+      const isWinner = minOverallPrice !== null && stats.bestPrice === minOverallPrice;
+      return `
+        <th class="${isWinner ? "compare-winner-cell" : ""}">
+          <div class="compare-col-head">
+            <div class="compare-col-top">
+              ${safeThumb ? `<img class="deal-thumb" src="${esc(safeThumb)}" alt="${esc(deal.name)}" loading="lazy" referrerpolicy="no-referrer" style="width:44px;height:44px;">` : ""}
+              <div style="min-width:0;">
+                <p class="t-micro t-mono t-muted">${esc(deal.category)}</p>
+                <p class="t-small fw-600" style="line-height:1.25;">${esc(deal.name)}</p>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${isWinner ? `<span class="deal-chip deal-chip-save">${esc(t.winnerBadge)}</span>` : ""}
+              ${stats.belowTarget ? `<span class="deal-chip deal-chip-target">${esc(t.targetHitBadge)}</span>` : ""}
+              ${deal.autoTrack ? `<span class="deal-chip deal-chip-cron">${esc(t.autoTrackBadge)}</span>` : ""}
+            </div>
+          </div>
+        </th>
+      `;
+    }).join("");
+
+    const makeRow = (label, cellFn) => `
+      <tr>
+        <th class="compare-row-head">${esc(label)}</th>
+        ${entries.map(cellFn).join("")}
+      </tr>
+    `;
+
+    const tableHtml = `
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th class="compare-row-head">${esc(t.catLabel)}</th>
+              ${colsHeaderHtml}
+            </tr>
+          </thead>
+          <tbody>
+            ${makeRow(t.compareRows.price, ({ stats }) => {
+              const isWinner = minOverallPrice !== null && stats.bestPrice === minOverallPrice;
+              return `<td class="${isWinner ? "compare-winner-cell" : ""}"><strong class="t-mono t-h3">${esc(formatBrl(stats.bestPrice))}</strong></td>`;
+            })}
+            ${makeRow(t.compareRows.target, ({ deal }) =>
+              `<td class="t-mono">${deal.targetPrice ? esc(formatBrl(deal.targetPrice)) : "—"}</td>`
+            )}
+            ${makeRow(t.compareRows.gap, ({ deal, stats }) => {
+              if (!deal.targetPrice) return `<td class="t-muted">—</td>`;
+              if (stats.belowTarget) return `<td><span class="deal-chip deal-chip-target">${esc(t.targetHitBadge)}</span></td>`;
+              return `<td class="t-mono"><span class="deal-chip deal-chip-near">+${esc(formatBrl(stats.deltaToTarget))} (+${stats.deltaToTargetPct}%)</span></td>`;
+            })}
+            ${makeRow(t.compareRows.bestStore, ({ deal, stats }) => {
+              const best = stats.offers[0];
+              if (!best) return `<td class="t-muted">—</td>`;
+              const href = safeUrl(best.url) || `https://www.google.com/search?q=${encodeURIComponent(deal.name)}`;
+              return `
+                <td>
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    <span class="fw-600">${esc(best.platform)}</span>
+                    ${best.label ? `<span class="t-micro t-muted">${esc(best.label)}</span>` : ""}
+                    <div><a class="btn-outline btn-sm t-micro" style="height:28px;padding:0 10px;" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(t.offerBtn)}</a></div>
+                  </div>
+                </td>
+              `;
+            })}
+            ${makeRow(t.compareRows.spread, ({ stats }) => `
+              <td class="t-mono t-micro">
+                ${esc(t.platformsCount(stats.platformCount))}
+                ${stats.maxPrice > stats.bestPrice ? `<br>${esc(formatBrl(stats.bestPrice))} – ${esc(formatBrl(stats.maxPrice))} (${esc(t.saveBadge(stats.savePct))})` : ""}
+              </td>
+            `)}
+            ${makeRow(t.compareRows.condition, ({ deal }) =>
+              `<td><span class="deal-chip ${deal.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used"}">${esc(t.conditions[deal.conditionScope] || deal.conditionScope)}</span></td>`
+            )}
+            ${makeRow(t.compareRows.specs, ({ deal }) =>
+              `<td class="t-micro t-mono">${hasMeaningfulText(deal.specs) ? esc(deal.specs) : "—"}</td>`
+            )}
+            ${makeRow(t.compareRows.pros, ({ deal }) =>
+              `<td class="t-micro">${hasMeaningfulText(deal.pros) ? esc(deal.pros) : "—"}</td>`
+            )}
+            ${makeRow(t.compareRows.cons, ({ deal }) =>
+              `<td class="t-micro">${hasMeaningfulText(deal.cons) ? esc(deal.cons) : "—"}</td>`
+            )}
+            ${makeRow(t.compareRows.verdict, ({ deal }) =>
+              `<td class="t-micro t-muted">${hasMeaningfulText(deal.verdict) ? esc(deal.verdict) : "—"}</td>`
+            )}
+            ${makeRow(t.compareRows.history, ({ deal, stats }) =>
+              `<td>${renderSparklineSvg(stats.history, deal.targetPrice, stats.bestPrice, stats.maxPrice)}</td>`
+            )}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    openDetailDialog({
+      kicker: t.compareModalKicker,
+      title: t.compareModalTitle(entries.length),
+      wide: true,
+      bodyHtml: tableHtml,
+      footHtml: `
+        <button type="button" class="btn-outline btn-sm t-micro" id="compare-export-subset-btn">${esc(t.exportJsonBtn)} (${entries.length})</button>
+        <a class="btn-primary btn-sm t-micro" href="${esc(winnerHref)}" target="_blank" rel="noopener noreferrer"><span>${esc(t.winnerBadge)}: ${esc(formatBrl(winnerEntry.stats.bestPrice))} ↗</span></a>
+      `
+    });
+
+    const expSubBtn = document.getElementById("compare-export-subset-btn");
+    if (expSubBtn) {
+      expSubBtn.addEventListener("click", () => exportDealsAsJson(selected, "comparacao"));
+    }
+  }
+
+  async function openAdminAlertsDialog() {
+    if (!state.dealsAdminUnlocked || !state.dealsApiAvailable) return;
+    openDetailDialog({
+      kicker: "Cloudflare Worker Cron + Webhook",
+      title: "Histórico de alertas de preço",
+      bodyHtml: `<p class="t-small t-muted">Carregando alertas do Cloudflare D1...</p>`,
+      footHtml: `<span class="t-micro t-muted">Cron diário: 09:00 BRT (12:00 UTC) · opt-in via auto_track</span>`
+    });
+
+    try {
+      const data = await adminApiRequest("/api/admin/alerts?limit=30");
+      const alerts = Array.isArray(data?.alerts) ? data.alerts : [];
+      const webhookEnabled = Boolean(data?.webhook_enabled);
+      const cooldownHours = Number(data?.cooldown_hours || 24);
+      state.dealsWebhookEnabled = webhookEnabled;
+
+      const listHtml = alerts.length === 0
+        ? `<div class="empty-state"><p class="t-small">Nenhum alerta disparado ainda. Marque produtos prioritários com <strong>Monitoramento automático</strong> ou execute <strong>Checar Cron</strong>.</p></div>`
+        : `<div class="alert-log-list">${alerts.map(a => {
+            const typeBadge = a.alert_type === "target_reached"
+              ? `<span class="deal-chip deal-chip-target">Preço-alvo</span>`
+              : `<span class="deal-chip deal-chip-save">-${Math.round(Number(a.drop_pct || 0))}%</span>`;
+            const deliveryBadge = a.delivered
+              ? `<span class="deal-chip deal-chip-save">Webhook ✓</span>`
+              : `<span class="deal-chip deal-chip-near" title="${esc(a.delivery_error || "")}">Sem envio</span>`;
+            return `
+              <div class="alert-log-row t-micro">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                    ${typeBadge}
+                    <strong>${esc(a.product_name || a.product_id)}</strong>
+                    <span class="t-muted">· ${esc(a.platform)}</span>
+                  </div>
+                  <span class="t-mono t-muted">
+                    ${esc(formatBrl(a.new_price))}
+                    ${a.previous_price ? ` (antes ${esc(formatBrl(a.previous_price))})` : ""}
+                    ${a.target_price ? ` · alvo ${esc(formatBrl(a.target_price))}` : ""}
+                    · ${esc(String(a.created_at || "").slice(0, 16).replace("T", " "))} UTC
+                  </span>
+                </div>
+                <div style="display:inline-flex;align-items:center;gap:8px;">
+                  ${deliveryBadge}
+                  ${a.url && safeUrl(a.url) ? `<a class="btn-outline btn-sm t-micro" style="height:28px;padding:0 10px;" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}</div>`;
+
+      openDetailDialog({
+        kicker: `Webhook: ${webhookEnabled ? "Ativo ✓" : "Não configurado (ALERT_WEBHOOK_URL)"} · Cooldown: ${cooldownHours}h`,
+        title: `Alertas de preço (${alerts.length})`,
+        bodyHtml: `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+            <span class="t-micro t-muted" id="alerts-modal-feedback" aria-live="polite">
+              ${webhookEnabled ? "Notificações via Discord/Telegram/JSON prontas para disparos automáticos." : "Cadastre o segredo ALERT_WEBHOOK_URL no Cloudflare Worker para receber notificações."}
+            </span>
+            <button type="button" class="btn-outline btn-sm t-micro" id="alerts-test-webhook-btn" ${webhookEnabled ? "" : "disabled"}>Testar Webhook</button>
+          </div>
+          ${listHtml}
+        `,
+        footHtml: `
+          <span class="t-micro t-mono t-muted">Cron: 0 12 * * * (UTC) · deduplicação ${cooldownHours}h</span>
+          <button type="button" class="btn-primary btn-sm t-micro" id="alerts-run-cron-now-btn"><span>Checar Cron agora</span></button>
+        `
+      });
+
+      const testBtn = document.getElementById("alerts-test-webhook-btn");
+      const fbEl = document.getElementById("alerts-modal-feedback");
+      if (testBtn) {
+        testBtn.addEventListener("click", async () => {
+          testBtn.disabled = true;
+          if (fbEl) fbEl.textContent = "Enviando alerta de teste ao Webhook...";
+          try {
+            const res = await adminApiRequest("/api/admin/alerts/test", { method: "POST" });
+            if (fbEl) fbEl.textContent = `Webhook (${res.webhookKind}) respondeu com sucesso ✓`;
+          } catch (err) {
+            if (fbEl) fbEl.textContent = `Falha no teste de Webhook: ${err.message}`;
+          } finally {
+            testBtn.disabled = false;
+          }
+        });
+      }
+
+      const cronNowBtn = document.getElementById("alerts-run-cron-now-btn");
+      if (cronNowBtn) {
+        cronNowBtn.addEventListener("click", async () => {
+          cronNowBtn.disabled = true;
+          if (fbEl) fbEl.textContent = "Executando re-checagem Apify nos produtos com auto_track...";
+          try {
+            const res = await adminApiRequest("/api/admin/cron/run", { method: "POST" });
+            await reloadDealsFromWorker(true);
+            await openAdminAlertsDialog();
+            const fbAfter = document.getElementById("alerts-modal-feedback");
+            if (fbAfter) fbAfter.textContent = `Cron concluído: ${res.tracked_products} item(ns) · ${res.updated_offers} oferta(s) · ${res.alerts_triggered} alerta(s).`;
+          } catch (err) {
+            if (fbEl) fbEl.textContent = `Erro ao executar Cron: ${err.message}`;
+            cronNowBtn.disabled = false;
+          }
+        });
+      }
+    } catch (err) {
+      openDetailDialog({
+        kicker: "Alertas",
+        title: "Erro ao consultar alertas",
+        bodyHtml: `<p class="inline-msg is-error t-small">${esc(err.message)}</p>`,
+        footHtml: ``
+      });
+    }
+  }
+
   function syncDealsAdminChrome() {
     const t = dict().deals;
     const adminBtn = document.getElementById("deals-admin-toggle-btn");
     const adminBar = document.getElementById("deals-admin-bar");
+    const exportBtn = document.getElementById("deal-export-json-btn");
+    const cronBtn = document.getElementById("deal-cron-run-btn");
+    const alertsBtn = document.getElementById("deal-alerts-btn");
     const canonicalizeBtn = document.getElementById("deal-canonicalize-d1-btn");
     const logoutBtn = document.getElementById("deal-admin-logout-btn");
     const toggleFormBtn = document.getElementById("deals-toggle-form");
@@ -6773,8 +7395,11 @@ const APP = (() => {
     const statusEl = document.getElementById("deal-worker-status");
     const checkBtn = document.getElementById("deal-check-worker-btn");
 
-    if (adminBtn) adminBtn.textContent = state.dealsAdminUnlocked ? "Admin ativo ✓" : "Admin";
+    if (adminBtn) adminBtn.textContent = state.dealsAdminUnlocked ? t.adminActive : t.adminToggle;
     if (adminBar) adminBar.hidden = !state.dealsAdminPanelOpen;
+    if (exportBtn) exportBtn.hidden = !state.dealsAdminUnlocked;
+    if (cronBtn) cronBtn.hidden = !(state.dealsAdminUnlocked && state.dealsApiAvailable);
+    if (alertsBtn) alertsBtn.hidden = !(state.dealsAdminUnlocked && state.dealsApiAvailable);
     if (canonicalizeBtn) canonicalizeBtn.hidden = !(state.dealsAdminUnlocked && state.dealsApiAvailable);
     if (logoutBtn) logoutBtn.hidden = !state.dealsAdminUnlocked;
     if (toggleFormBtn) {
@@ -6784,7 +7409,7 @@ const APP = (() => {
     if (resetBtn) resetBtn.hidden = !(state.dealsAdminUnlocked && !state.dealsApiAvailable);
     if (form) form.hidden = !(state.dealsAdminUnlocked && state.dealsFormOpen);
     if (statusEl) statusEl.textContent = state.dealsAdminStatusMsg;
-    if (checkBtn) checkBtn.innerHTML = `<span>${state.dealsAdminUnlocked ? "Revalidar" : "Desbloquear Admin"}</span>`;
+    if (checkBtn) checkBtn.innerHTML = `<span>${esc(state.dealsAdminUnlocked ? t.adminRevalidate : t.adminUnlock)}</span>`;
   }
 
   function renderDraftOffersList() {
@@ -6865,6 +7490,9 @@ const APP = (() => {
 
     const adminToggleBtn = document.getElementById("deals-admin-toggle-btn");
     const adminSecretInput = document.getElementById("deal-admin-secret");
+    const exportJsonBtn = document.getElementById("deal-export-json-btn");
+    const cronRunBtn = document.getElementById("deal-cron-run-btn");
+    const alertsBtn = document.getElementById("deal-alerts-btn");
     const canonicalizeD1Btn = document.getElementById("deal-canonicalize-d1-btn");
     const adminLogoutBtn = document.getElementById("deal-admin-logout-btn");
     const toggleFormBtn = document.getElementById("deals-toggle-form");
@@ -6882,6 +7510,33 @@ const APP = (() => {
           adminSecretInput.focus();
         }
       });
+    }
+
+    if (exportJsonBtn) {
+      exportJsonBtn.addEventListener("click", () => exportDealsAsJson(state.deals));
+    }
+
+    if (cronRunBtn) {
+      cronRunBtn.addEventListener("click", async () => {
+        if (!state.dealsAdminUnlocked || !state.dealsApiAvailable) return;
+        cronRunBtn.disabled = true;
+        state.dealsAdminStatusMsg = "Executando re-checagem Cron via Apify nos itens com auto_track...";
+        syncDealsAdminChrome();
+        try {
+          const summary = await adminApiRequest("/api/admin/cron/run", { method: "POST" });
+          state.dealsAdminStatusMsg = `Cron concluído · ${summary.tracked_products || 0} monitorado(s) · ${summary.updated_offers || 0} oferta(s) · ${summary.alerts_triggered || 0} alerta(s).`;
+          await reloadDealsFromWorker(true);
+        } catch (err) {
+          state.dealsAdminStatusMsg = `Erro no Cron: ${err.message}`;
+          syncDealsAdminChrome();
+        } finally {
+          cronRunBtn.disabled = false;
+        }
+      });
+    }
+
+    if (alertsBtn) {
+      alertsBtn.addEventListener("click", () => openAdminAlertsDialog());
     }
 
     if (canonicalizeD1Btn) {
@@ -6991,9 +7646,15 @@ const APP = (() => {
           state.dealsApiAvailable = true;
           state.dealsAdminUnlocked = true;
           state.dealsApifyEnabled = Boolean(data.apify_enabled);
-          state.dealsAdminStatusMsg = state.dealsApifyEnabled
-            ? `Admin D1 ativo · Apify pronta (${(data.apify_platforms || []).join(", ")})`
-            : "Admin D1 ativo (configure APIFY_API_TOKEN para extração automática)";
+          state.dealsWebhookEnabled = Boolean(data.webhook_enabled);
+          state.dealsAutoTrackCount = Number(data.auto_track_count || 0);
+          const capsParts = [
+            "Admin D1 ativo",
+            state.dealsApifyEnabled ? `Apify (${(data.apify_platforms || []).join(", ")})` : "Apify off",
+            state.dealsWebhookEnabled ? "Webhook ✓" : "Webhook off",
+            `Cron: ${state.dealsAutoTrackCount} item(ns)`
+          ];
+          state.dealsAdminStatusMsg = capsParts.join(" · ");
           await reloadDealsFromWorker(true);
         } catch (err) {
           state.dealsAdminUnlocked = false;
@@ -7151,6 +7812,7 @@ const APP = (() => {
       const consVal = document.getElementById("deal-cons").value.trim();
       const verdictVal = document.getElementById("deal-verdict").value.trim();
       const imageVal = dealImageInput ? dealImageInput.value.trim() : "";
+      const autoTrackVal = Boolean(document.getElementById("deal-auto-track") && document.getElementById("deal-auto-track").checked);
 
       const payload = {
         name,
@@ -7163,6 +7825,7 @@ const APP = (() => {
         cons: consVal || undefined,
         verdict: verdictVal || undefined,
         image_url: imageVal ? safeUrl(imageVal) : undefined,
+        auto_track: autoTrackVal,
         offers: offers.map(o => ({
           platform: o.platform,
           url: canonicalizeUrlClient(o.url),
@@ -7211,6 +7874,7 @@ const APP = (() => {
           cons: consVal,
           verdict: verdictVal,
           imageUrl: payload.image_url || "",
+          autoTrack: autoTrackVal,
           offers,
           history
         });
@@ -7321,6 +7985,10 @@ const APP = (() => {
             <input class="text-input t-micro" id="m-edit-cons" type="text" value="${esc(hasMeaningfulText(deal.cons) ? deal.cons : "")}" placeholder="Contras">
           </div>
           <input class="text-input t-micro" id="m-edit-verdict" type="text" value="${esc(hasMeaningfulText(deal.verdict) ? deal.verdict : "")}" placeholder="Veredito rápido">
+          <label class="t-micro" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="m-edit-autotrack" ${deal.autoTrack ? "checked" : ""}>
+            <span>${esc(t.autoTrackLabel)}</span>
+          </label>
           <div style="display:flex;justify-content:flex-end;">
             <button type="submit" class="btn-primary btn-sm t-micro"><span>Salvar alterações</span></button>
           </div>
@@ -7429,7 +8097,10 @@ const APP = (() => {
           await reloadDealsFromWorker(true);
           openDealComparisonDialog(dealId);
           const msgAfter = document.getElementById("modal-sync-msg");
-          if (msgAfter) msgAfter.textContent = `Apify concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s).`;
+          if (msgAfter) {
+            const alertNote = res.alerts_triggered ? ` · ${res.alerts_triggered} alerta(s) disparado(s)` : "";
+            msgAfter.textContent = `Apify concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s)${alertNote}.`;
+          }
         } catch (err) {
           if (modalMsg) modalMsg.textContent = `Falha ao atualizar via Apify: ${err.message}`;
           refreshApifyBtn.disabled = false;
@@ -7451,6 +8122,7 @@ const APP = (() => {
         const nextPros = document.getElementById("m-edit-pros").value.trim();
         const nextCons = document.getElementById("m-edit-cons").value.trim();
         const nextVerdict = document.getElementById("m-edit-verdict").value.trim();
+        const nextAutoTrack = Boolean(document.getElementById("m-edit-autotrack") && document.getElementById("m-edit-autotrack").checked);
 
         if (state.dealsApiAvailable && getDealAdminSecret()) {
           if (modalMsg) modalMsg.textContent = "Salvando alterações no D1...";
@@ -7466,7 +8138,8 @@ const APP = (() => {
                 specs: nextSpecs || null,
                 pros: nextPros || null,
                 cons: nextCons || null,
-                verdict: nextVerdict || null
+                verdict: nextVerdict || null,
+                auto_track: nextAutoTrack
               })
             });
             await reloadDealsFromWorker(true);
@@ -7486,6 +8159,7 @@ const APP = (() => {
         deal.pros = nextPros;
         deal.cons = nextCons;
         deal.verdict = nextVerdict;
+        deal.autoTrack = nextAutoTrack;
         storageSet(KEYS.deals, state.deals);
         renderDeals();
         openDealComparisonDialog(dealId);
@@ -7647,6 +8321,7 @@ const APP = (() => {
     }
 
     const statusOrder = ["pesquisando", "promocao", "comprado"];
+    renderDealsCompareBar();
 
     grid.innerHTML = filtered.map(d => {
       const stats = computeDealStats(d);
@@ -7657,6 +8332,7 @@ const APP = (() => {
       const safeThumbUrl = d.imageUrl ? safeUrl(d.imageUrl) : "";
       const condBadgeCls = d.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used";
       const condLabel = t.conditions[d.conditionScope] || d.conditionScope;
+      const isComparing = state.dealsCompareIds.includes(d.id);
       const targetGapBadge = !stats.belowTarget && stats.deltaToTarget > 0
         ? `<span class="deal-chip deal-chip-near t-mono">+${esc(formatBrl(stats.deltaToTarget))} do alvo (+${stats.deltaToTargetPct}%)</span>`
         : "";
@@ -7665,7 +8341,7 @@ const APP = (() => {
         : `<span class="status-label status-label-static t-micro"><span class="sq-swatch" style="background:${stColor}"></span><span>${esc(stLabel)}</span></span>`;
 
       return `
-        <article class="deal-card">
+        <article class="deal-card ${isComparing ? "is-comparing" : ""}">
           <div>
             <div class="deal-top t-micro">
               <span class="t-mono fw-600">${esc(d.category)}</span>
@@ -7677,6 +8353,7 @@ const APP = (() => {
               <span class="deal-chip t-mono">${esc(t.platformsCount(stats.platformCount))}</span>
               ${stats.savePct > 0 ? `<span class="deal-chip deal-chip-save t-mono">${esc(t.saveBadge(stats.savePct))}</span>` : ""}
               ${stats.belowTarget ? `<span class="deal-chip deal-chip-target">${esc(t.targetHitBadge)}</span>` : targetGapBadge}
+              ${d.autoTrack ? `<span class="deal-chip deal-chip-cron">${esc(t.autoTrackBadge)}</span>` : ""}
             </div>
 
             <div class="deal-title-wrap">
@@ -7716,6 +8393,7 @@ const APP = (() => {
             <div class="deal-foot-links">
               <a class="btn-primary btn-sm t-micro" href="${esc(offerHref)}" target="_blank" rel="noopener noreferrer"><span>${esc(t.offerBtn)}</span></a>
               <button type="button" class="btn-outline btn-sm t-micro" data-deal-review="${esc(d.id)}">${esc(t.reviewBtn)}</button>
+              <button type="button" class="btn-outline btn-sm t-micro" data-deal-compare="${esc(d.id)}" aria-pressed="${isComparing ? "true" : "false"}">${esc(isComparing ? t.compareSelected : t.compareSelect)}</button>
             </div>
             ${isAdmin ? `
               <div style="display:inline-flex;align-items:center;gap:10px;">
@@ -7774,6 +8452,10 @@ const APP = (() => {
 
     grid.querySelectorAll("[data-deal-review]").forEach(btn => {
       btn.addEventListener("click", () => openDealComparisonDialog(btn.dataset.dealReview, false));
+    });
+
+    grid.querySelectorAll("[data-deal-compare]").forEach(btn => {
+      btn.addEventListener("click", () => toggleDealCompare(btn.dataset.dealCompare));
     });
   }
 

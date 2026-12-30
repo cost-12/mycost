@@ -103,6 +103,9 @@ export async function listCuratedDeals(
       verdict: p.verdict,
       image_url: p.image_url,
       is_featured: p.is_featured === 1,
+      auto_track: Number(p.auto_track ?? 0) === 1,
+      last_alerted_at: p.last_alerted_at ?? null,
+      last_alerted_price: p.last_alerted_price ?? null,
       created_at: p.created_at,
       updated_at: p.updated_at,
       offers,
@@ -121,6 +124,13 @@ export async function listCuratedDeals(
   });
 }
 
+export async function listAutoTrackedDeals(env: Env, maxProducts = 10): Promise<CuratedDealDTO[]> {
+  const all = await listCuratedDeals(env, { includeUnfeatured: true });
+  return all
+    .filter((d) => d.auto_track && d.status !== "arquivado" && d.offers.length > 0)
+    .slice(0, Math.max(1, maxProducts));
+}
+
 export async function createCuratedProduct(
   input: CreateProductInput,
   env: Env
@@ -133,8 +143,8 @@ export async function createCuratedProduct(
     env.DB.prepare(
       `INSERT INTO curated_products (
         id, name, category, condition_scope, status, target_price,
-        specs, pros, cons, verdict, image_url, is_featured, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        specs, pros, cons, verdict, image_url, is_featured, auto_track, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       productId,
       input.name.trim(),
@@ -148,6 +158,7 @@ export async function createCuratedProduct(
       input.verdict?.trim() || null,
       input.image_url?.trim() || null,
       input.is_featured === false ? 0 : 1,
+      input.auto_track === true ? 1 : 0,
       nowIso,
       nowIso
     )
@@ -244,10 +255,14 @@ export async function updateCuratedProduct(
   if (!existing) return null;
 
   const nowIso = new Date().toISOString();
+  const nextAutoTrack =
+    patch.auto_track !== undefined ? (patch.auto_track ? 1 : 0) : Number(existing.auto_track ?? 0);
+
   await env.DB.prepare(
     `UPDATE curated_products
      SET name = ?, category = ?, condition_scope = ?, status = ?, target_price = ?,
-         specs = ?, pros = ?, cons = ?, verdict = ?, image_url = ?, is_featured = ?, updated_at = ?
+         specs = ?, pros = ?, cons = ?, verdict = ?, image_url = ?, is_featured = ?,
+         auto_track = ?, updated_at = ?
      WHERE id = ?`
   )
     .bind(
@@ -262,6 +277,7 @@ export async function updateCuratedProduct(
       patch.verdict !== undefined ? patch.verdict : existing.verdict,
       patch.image_url !== undefined ? patch.image_url : existing.image_url,
       patch.is_featured !== undefined ? (patch.is_featured ? 1 : 0) : existing.is_featured,
+      nextAutoTrack,
       nowIso,
       id
     )
