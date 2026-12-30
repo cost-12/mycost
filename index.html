@@ -6975,6 +6975,53 @@ const APP = (() => {
     );
   }
 
+  const IMAGE_PROXY_HOSTS_CLIENT = [
+    /(^|\.)mlstatic\.com$/i,
+    /^img\.olx\.com\.br$/i,
+    /(^|\.)media-amazon\.com$/i,
+    /(^|\.)ssl-images-amazon\.com$/i,
+    /^a-static\.mlcdn\.com\.br$/i,
+    /^images\.kabum\.com\.br$/i,
+    /^media\.pichau\.com\.br$/i,
+    /^img\.terabyteshop\.com\.br$/i,
+    /(^|\.)susercontent\.com$/i,
+    /^cf\.shopee\.com\.br$/i,
+    /^photos\.enjoei\.com\.br$/i
+  ];
+
+  function resolveThumbImage(raw) {
+    const direct = upgradeImageUrlClient(raw);
+    if (!direct) return { src: "", direct: "" };
+    if (state.dealsApiAvailable) {
+      try {
+        const u = new URL(direct);
+        if (IMAGE_PROXY_HOSTS_CLIENT.some(re => re.test(u.hostname))) {
+          return { src: `/api/image-proxy?url=${encodeURIComponent(direct)}`, direct };
+        }
+      } catch {}
+    }
+    return { src: direct, direct };
+  }
+
+  // Capture-phase fallback for any broken .deal-thumb (proxy -> direct -> OLX 256 -> clean hide)
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.classList.contains("deal-thumb")) return;
+    const step = img.dataset.fallbackStep || "";
+    const direct = img.dataset.directSrc || "";
+    if (!step && direct && img.getAttribute("src") !== direct) {
+      img.dataset.fallbackStep = "direct";
+      img.src = direct;
+      return;
+    }
+    if (step !== "olx256" && /^https:\/\/img\.olx\.com\.br\/thumbs700x500\//i.test(direct)) {
+      img.dataset.fallbackStep = "olx256";
+      img.src = direct.replace(/\/thumbs700x500\//i, "/thumbs256x256/");
+      return;
+    }
+    img.hidden = true;
+  }, true);
+
   function extractLocationClient(u) {
     try {
       const m = String(u.hostname || "").toLowerCase().match(/^([a-z]{2})\.olx\.com\.br$/);
@@ -7535,13 +7582,13 @@ const APP = (() => {
     const winnerHref = (winnerBestOffer && safeUrl(winnerBestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(winnerEntry.deal.name)}`;
 
     const colsHeaderHtml = entries.map(({ deal, stats }) => {
-      const safeThumb = deal.imageUrl ? upgradeImageUrlClient(deal.imageUrl) : "";
+      const thumb = resolveThumbImage(deal.imageUrl);
       const isWinner = minOverallPrice !== null && stats.bestPrice === minOverallPrice;
       return `
         <th class="${isWinner ? "compare-winner-cell" : ""}">
           <div class="compare-col-head">
             <div class="compare-col-top">
-              ${safeThumb ? `<img class="deal-thumb" src="${esc(safeThumb)}" alt="${esc(deal.name)}" loading="lazy" referrerpolicy="no-referrer" style="width:44px;height:44px;">` : ""}
+              ${thumb.src ? `<img class="deal-thumb" src="${esc(thumb.src)}" data-direct-src="${esc(thumb.direct)}" alt="${esc(deal.name)}" loading="lazy" referrerpolicy="no-referrer" style="width:44px;height:44px;">` : ""}
               <div style="min-width:0;">
                 <p class="t-micro t-mono t-muted">${esc(deal.category)}</p>
                 <p class="t-small fw-600" style="line-height:1.25;">${esc(deal.name)}</p>
@@ -8441,10 +8488,10 @@ const APP = (() => {
       hasMeaningfulText(deal.verdict) ? `<p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(deal.verdict)}</p>` : ""
     ].filter(Boolean).join("");
 
-    const modalThumbUrl = deal.imageUrl ? upgradeImageUrlClient(deal.imageUrl) : "";
-    const modalHeroHtml = (modalThumbUrl || hasMeaningfulText(deal.specs)) ? `
+    const modalThumb = resolveThumbImage(deal.imageUrl);
+    const modalHeroHtml = (modalThumb.src || hasMeaningfulText(deal.specs)) ? `
       <div class="deal-modal-hero">
-        ${modalThumbUrl ? `<img class="deal-thumb" src="${esc(modalThumbUrl)}" alt="${esc(deal.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+        ${modalThumb.src ? `<img class="deal-thumb" src="${esc(modalThumb.src)}" data-direct-src="${esc(modalThumb.direct)}" alt="${esc(deal.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
         ${hasMeaningfulText(deal.specs) ? `<div class="t-micro t-mono dialog-spec-box">${renderStructuredSpecsHtml(deal.specs)}</div>` : ""}
       </div>
     ` : "";
@@ -8530,7 +8577,8 @@ const APP = (() => {
           const msgAfter = document.getElementById("modal-sync-msg");
           if (msgAfter) {
             const alertNote = res.alerts_triggered ? ` · ${res.alerts_triggered} alerta(s) disparado(s)` : "";
-            msgAfter.textContent = `Apify concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s)${alertNote}.`;
+            const imgNote = res.image_backfilled ? " · foto preenchida via Apify" : "";
+            msgAfter.textContent = `Apify concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s)${alertNote}${imgNote}.`;
           }
         } catch (err) {
           if (modalMsg) modalMsg.textContent = `Falha ao atualizar via Apify: ${err.message}`;
@@ -8778,7 +8826,7 @@ const APP = (() => {
       const stColor = STATUS_COLORS[d.status] || DATA.tokens.ink;
       const bestOffer = stats.offers[0];
       const offerHref = (bestOffer && safeUrl(bestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
-      const safeThumbUrl = d.imageUrl ? upgradeImageUrlClient(d.imageUrl) : "";
+      const cardThumb = resolveThumbImage(d.imageUrl);
       const cleanSpecsCard = sanitizeSpecsClient(d.specs || "").replace(/^[-•·\s]+/, "");
       const condBadgeCls = d.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used";
       const condLabel = t.conditions[d.conditionScope] || d.conditionScope;
@@ -8807,7 +8855,7 @@ const APP = (() => {
             </div>
 
             <div class="deal-title-wrap">
-              ${safeThumbUrl ? `<img class="deal-thumb" src="${esc(safeThumbUrl)}" alt="${esc(d.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+              ${cardThumb.src ? `<img class="deal-thumb" src="${esc(cardThumb.src)}" data-direct-src="${esc(cardThumb.direct)}" alt="${esc(d.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
               <div style="min-width:0;flex:1;">
                 <h3 class="t-h3 deal-title-clamp" title="${esc(d.name)}">${esc(d.name)}</h3>
                 <div class="deal-price-meta">

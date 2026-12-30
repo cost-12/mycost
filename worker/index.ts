@@ -56,8 +56,119 @@ import {
 
 const DEALS_CACHE_KEY_PATH = "/__cache/curated-deals-v1";
 const GITHUB_CACHE_TTL_SECS = 3600;
+const IMAGE_PROXY_CACHE_TTL_SECS = 86400;
 const CRON_SCHEDULE = "0 12 * * *";
 const DEFAULT_PUBLIC_ORIGIN = "https://mycost.apps-6a2.workers.dev";
+
+const ALLOWED_IMAGE_PROXY_HOST_PATTERNS: RegExp[] = [
+  /(^|\.)mlstatic\.com$/i,
+  /^img\.olx\.com\.br$/i,
+  /(^|\.)media-amazon\.com$/i,
+  /(^|\.)ssl-images-amazon\.com$/i,
+  /^a-static\.mlcdn\.com\.br$/i,
+  /^images\.kabum\.com\.br$/i,
+  /^media\.pichau\.com\.br$/i,
+  /^img\.terabyteshop\.com\.br$/i,
+  /(^|\.)susercontent\.com$/i,
+  /^cf\.shopee\.com\.br$/i,
+  /^photos\.enjoei\.com\.br$/i,
+];
+
+export function parseAllowedImageProxyUrl(raw: string | null | undefined): URL | null {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed || trimmed.length > 2048) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed.replace(/^http:\/\//i, "https://"));
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (!ALLOWED_IMAGE_PROXY_HOST_PATTERNS.some((re) => re.test(parsed.hostname))) {
+    return null;
+  }
+  return parsed;
+}
+
+async function handleImageProxy(
+  request: Request,
+  rawUrl: string | null,
+  ctx: WorkerExecutionContext,
+  corsHeaders: Record<string, string>
+): Promise<Response> {
+  const targetUrl = parseAllowedImageProxyUrl(rawUrl);
+  if (!targetUrl) {
+    return errorResponse("URL de imagem inválida ou host não autorizado no proxy.", 403, corsHeaders);
+  }
+
+  const edgeCache = caches.default;
+  const cacheReq = new Request(
+    new URL(`/__cache/img-v1?u=${encodeURIComponent(targetUrl.toString())}`, request.url).toString(),
+    { method: "GET" }
+  );
+
+  if (edgeCache) {
+    const cached = await edgeCache.match(cacheReq);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      for (const [k, v] of Object.entries(corsHeaders)) headers.set(k, v);
+      headers.set("X-Cache", "HIT");
+      return new Response(cached.body, { status: cached.status, headers });
+    }
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  try {
+    const upstream = await fetch(targetUrl.toString(), {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+      },
+    });
+
+    if (!upstream.ok || !upstream.body) {
+      return errorResponse(`Imagem upstream retornou HTTP ${upstream.status}.`, 502, corsHeaders);
+    }
+
+    const contentType = (upstream.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    if (!contentType.startsWith("image/") || contentType === "image/svg+xml") {
+      try {
+        await upstream.body.cancel();
+      } catch {
+        // Ignore stream cancellation error
+      }
+      return errorResponse("Recurso upstream não é uma imagem raster permitida.", 415, corsHeaders);
+    }
+
+    const headers = new Headers({
+      "Content-Type": contentType,
+      "Cache-Control": `public, max-age=${IMAGE_PROXY_CACHE_TTL_SECS}, s-maxage=${IMAGE_PROXY_CACHE_TTL_SECS}, stale-while-revalidate=604800`,
+      "Content-Security-Policy": "default-src 'none'",
+      "X-Content-Type-Options": "nosniff",
+      "X-Cache": "MISS",
+      ...corsHeaders,
+    });
+    const contentLength = upstream.headers.get("Content-Length");
+    if (contentLength) headers.set("Content-Length", contentLength);
+
+    const response = new Response(upstream.body, { status: 200, headers });
+    if (edgeCache) {
+      ctx.waitUntil(edgeCache.put(cacheReq, response.clone()));
+    }
+    return response;
+  } catch (err) {
+    logError("image_proxy_fetch_failed", err, { host: targetUrl.hostname });
+    return errorResponse("Falha ao buscar miniatura upstream.", 502, corsHeaders);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 function maybeStripBodyForHead(response: Response, method: string): Response {
   if (method !== "HEAD") return response;
@@ -431,6 +542,14 @@ export default {
         const handle = url.searchParams.get("handle") || "cost-12";
         return maybeStripBodyForHead(
           await handleCachedGitHubProfile(request, handle, ctx, corsHeaders),
+          method
+        );
+      }
+
+      if (pathname === "/api/image-proxy" && (method === "GET" || method === "HEAD")) {
+        const target = url.searchParams.get("url");
+        return maybeStripBodyForHead(
+          await handleImageProxy(request, target, ctx, corsHeaders),
           method
         );
       }

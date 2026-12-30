@@ -105,6 +105,7 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | `GET/HEAD /api/health` | `no-store` | Checagem rápida de saúde do Worker. |
 | `GET/HEAD /api/deals` | Edge Cache (`s-maxage=300`, `stale-while-revalidate=600`) | Retorna lista completa de produtos curados com ofertas ativas e histórico de preços do D1. Invalidado automaticamente após mutações admin ou Cron. |
 | `GET/HEAD /api/github?handle=<user>` | Edge Cache (`s-maxage=3600`, `stale-while-revalidate=7200`) | Proxy cacheado para `api.github.com/users/{handle}` + `/repos?sort=updated&per_page=12`, evitando rate-limit de 60 req/h por IP no navegador. |
+| `GET/HEAD /api/image-proxy?url=<cdn>` | Edge Cache (`s-maxage=86400`, `stale-while-revalidate=604800`) | Proxy same-origin restrito a allowlist de CDNs de marketplaces (`mlstatic.com`, `img.olx.com.br`, `media-amazon.com`, `mlcdn.com.br`, etc.), bloqueando SVG e servindo com `CSP: default-src 'none'` (evita quebra de miniaturas sob VPN/uBlock). |
 
 ### Rotas Administrativas (`Authorization: Bearer <ADMIN_SECRET>` ou `X-Admin-Secret`)
 
