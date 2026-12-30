@@ -1,5 +1,10 @@
 import type { Env } from "./env.d.ts";
-import { detectPlatform, normalizePublicUrl } from "./link-parser.ts";
+import {
+  detectPlatform,
+  extractLocationFromUrl,
+  normalizePublicUrl,
+  upgradeMarketplaceImageUrl,
+} from "./link-parser.ts";
 import { logError, logInfo } from "./security.ts";
 import type { OfferCondition, ParsedLinkMetadata } from "./types.ts";
 
@@ -286,8 +291,19 @@ export function normalizeActorRow(
 
   const price = pickPrice(row, ["price", "currentPrice", "salePrice", "priceValue", "amount"]);
   const originalPrice = pickPrice(row, ["originalPrice", "listPrice", "oldPrice", "priceBeforeDiscount"]);
-  const imageUrl = pickImage(row);
-  const location = pickLocation(row);
+  const imageUrl = upgradeMarketplaceImageUrl(pickImage(row));
+  let cleanUrl = url ? url.trim() : "";
+  let inferredLoc: string | null = null;
+  if (cleanUrl) {
+    try {
+      const parsed = normalizePublicUrl(cleanUrl);
+      cleanUrl = parsed.toString();
+      inferredLoc = extractLocationFromUrl(parsed);
+    } catch {
+      // Keep raw URL if non-standard
+    }
+  }
+  const location = pickLocation(row) || inferredLoc;
   const shippingInfo = pickShipping(row);
   const condition = detectNormalizedCondition(row, fallbackCondition);
 
@@ -297,7 +313,7 @@ export function normalizeActorRow(
     price: price ?? 0,
     original_price: originalPrice && price && originalPrice > price ? originalPrice : null,
     condition,
-    url: url ? url.trim() : "",
+    url: cleanUrl,
     image_url: imageUrl,
     location,
     shipping_info: shippingInfo,

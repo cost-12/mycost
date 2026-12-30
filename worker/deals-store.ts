@@ -1,5 +1,12 @@
 import type { Env } from "./env.d.ts";
-import { detectPlatform, formatSmartTitle, normalizePublicUrl } from "./link-parser.ts";
+import {
+  detectPlatform,
+  extractLocationFromUrl,
+  formatSmartTitle,
+  normalizePublicUrl,
+  sanitizeSpecsText,
+  upgradeMarketplaceImageUrl,
+} from "./link-parser.ts";
 import type {
   CreateOfferInput,
   CreateProductInput,
@@ -152,11 +159,11 @@ export async function createCuratedProduct(
       input.condition_scope ?? "used",
       input.status ?? "pesquisando",
       input.target_price ?? null,
-      input.specs?.trim() || null,
+      sanitizeSpecsText(input.specs),
       input.pros?.trim() || null,
       input.cons?.trim() || null,
       input.verdict?.trim() || null,
-      input.image_url?.trim() || null,
+      upgradeMarketplaceImageUrl(input.image_url),
       input.is_featured === false ? 0 : 1,
       input.auto_track === true ? 1 : 0,
       nowIso,
@@ -189,7 +196,7 @@ export async function createCuratedProduct(
         rawOffer.current_price,
         rawOffer.original_price ?? null,
         rawOffer.shipping_info?.trim() || null,
-        rawOffer.location?.trim() || null,
+        rawOffer.location?.trim() || extractLocationFromUrl(parsedUrl),
         recDate,
         nowIso,
         nowIso
@@ -271,11 +278,11 @@ export async function updateCuratedProduct(
       patch.condition_scope ?? existing.condition_scope,
       patch.status ?? existing.status,
       patch.target_price !== undefined ? patch.target_price : existing.target_price,
-      patch.specs !== undefined ? patch.specs : existing.specs,
+      patch.specs !== undefined ? sanitizeSpecsText(patch.specs) : existing.specs,
       patch.pros !== undefined ? patch.pros : existing.pros,
       patch.cons !== undefined ? patch.cons : existing.cons,
       patch.verdict !== undefined ? patch.verdict : existing.verdict,
-      patch.image_url !== undefined ? patch.image_url : existing.image_url,
+      patch.image_url !== undefined ? upgradeMarketplaceImageUrl(patch.image_url) : existing.image_url,
       patch.is_featured !== undefined ? (patch.is_featured ? 1 : 0) : existing.is_featured,
       nextAutoTrack,
       nowIso,
@@ -327,7 +334,7 @@ export async function addOfferToProduct(
       input.current_price,
       input.original_price ?? null,
       input.shipping_info?.trim() || null,
-      input.location?.trim() || null,
+      input.location?.trim() || extractLocationFromUrl(parsedUrl),
       recDate,
       nowIso,
       nowIso
@@ -487,9 +494,11 @@ const LEGACY_FILLER_TEXT = new Set([
 
 /**
  * Cleans legacy records in D1:
- * - Canonicalizes tracking-heavy offer URLs (Amazon ASIN, Mercado Livre polycard, utm_*)
- * - Clears legacy generic placeholder verdict/pros/cons strings to NULL
- * - Applies smart title-casing to unformatted all-lowercase slug titles
+ * - Canonicalizes tracking-heavy offer URLs (Amazon ASIN, Mercado Livre polycard, OLX ?lis=, utm_*)
+ * - Backfills OLX UF location from subdomain when missing
+ * - Upgrades OLX thumbs120x120/thumbs256x256 images to crisp thumbs700x500
+ * - Sanitizes stripped-emoji '?' bullets in specs and clears legacy placeholder strings
+ * - Applies smart hardware title-casing to slug/uncapitalized titles
  */
 export async function canonicalizeExistingDatabaseRecords(env: Env): Promise<{
   offers_checked: number;
@@ -498,13 +507,19 @@ export async function canonicalizeExistingDatabaseRecords(env: Env): Promise<{
   products_updated: number;
 }> {
   const [offersRes, productsRes] = await Promise.all([
-    env.DB.prepare("SELECT id, url FROM product_offers").all<{ id: string; url: string }>(),
-    env.DB.prepare("SELECT id, name, pros, cons, verdict FROM curated_products").all<{
+    env.DB.prepare("SELECT id, url, location FROM product_offers").all<{
+      id: string;
+      url: string;
+      location: string | null;
+    }>(),
+    env.DB.prepare("SELECT id, name, specs, pros, cons, verdict, image_url FROM curated_products").all<{
       id: string;
       name: string;
+      specs: string | null;
       pros: string | null;
       cons: string | null;
       verdict: string | null;
+      image_url: string | null;
     }>(),
   ]);
 
@@ -515,11 +530,14 @@ export async function canonicalizeExistingDatabaseRecords(env: Env): Promise<{
 
   for (const offer of offersRes.results) {
     try {
-      const cleanUrl = normalizePublicUrl(offer.url).toString();
-      if (cleanUrl !== offer.url) {
+      const parsed = normalizePublicUrl(offer.url);
+      const cleanUrl = parsed.toString();
+      const nextLocation = offer.location?.trim() || extractLocationFromUrl(parsed);
+      if (cleanUrl !== offer.url || nextLocation !== offer.location) {
         statements.push(
-          env.DB.prepare("UPDATE product_offers SET url = ?, updated_at = ? WHERE id = ?").bind(
+          env.DB.prepare("UPDATE product_offers SET url = ?, location = ?, updated_at = ? WHERE id = ?").bind(
             cleanUrl,
+            nextLocation,
             nowIso,
             offer.id
           )
@@ -534,7 +552,10 @@ export async function canonicalizeExistingDatabaseRecords(env: Env): Promise<{
   for (const prod of productsRes.results) {
     const isLowerSlugTitle =
       prod.name.split(/\s+/).length >= 4 && prod.name.slice(1) === prod.name.slice(1).toLowerCase();
-    const nextName = isLowerSlugTitle ? formatSmartTitle(prod.name) : prod.name;
+    const hasHardwareCasingFix = /\b(I[3579]|Gtx\d*|Rtx\d*|Rx\d*|Ddr[45]|Asus|\d{4,5}[a-z])\b/.test(prod.name);
+    const nextName = isLowerSlugTitle || hasHardwareCasingFix ? formatSmartTitle(prod.name) : prod.name;
+    const nextSpecs = sanitizeSpecsText(prod.specs);
+    const nextImage = upgradeMarketplaceImageUrl(prod.image_url);
     const nextPros = prod.pros && LEGACY_FILLER_TEXT.has(prod.pros.trim()) ? null : prod.pros;
     const nextCons = prod.cons && LEGACY_FILLER_TEXT.has(prod.cons.trim()) ? null : prod.cons;
     const nextVerdict =
@@ -542,14 +563,16 @@ export async function canonicalizeExistingDatabaseRecords(env: Env): Promise<{
 
     if (
       nextName !== prod.name ||
+      nextSpecs !== prod.specs ||
+      nextImage !== prod.image_url ||
       nextPros !== prod.pros ||
       nextCons !== prod.cons ||
       nextVerdict !== prod.verdict
     ) {
       statements.push(
         env.DB.prepare(
-          "UPDATE curated_products SET name = ?, pros = ?, cons = ?, verdict = ?, updated_at = ? WHERE id = ?"
-        ).bind(nextName, nextPros, nextCons, nextVerdict, nowIso, prod.id)
+          "UPDATE curated_products SET name = ?, specs = ?, pros = ?, cons = ?, verdict = ?, image_url = ?, updated_at = ? WHERE id = ?"
+        ).bind(nextName, nextSpecs, nextPros, nextCons, nextVerdict, nextImage, nowIso, prod.id)
       );
       productsUpdated++;
     }

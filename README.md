@@ -183,7 +183,7 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 
 ### Higienizar registros legados no Cloudflare D1
 1. No site em produção, abra **Achados → Admin**, informe `ADMIN_SECRET` e clique em **Desbloquear Admin**.
-2. Clique em **Higienizar D1** (`POST /api/admin/maintenance/canonicalize`) para normalizar URLs com parâmetros de tracking, remover textos placeholder e corrigir capitalização de títulos importados de slugs.
+2. Clique em **Higienizar D1** (`POST /api/admin/maintenance/canonicalize`) para normalizar URLs com parâmetros de tracking (incluindo `?lis=` na OLX), preencher UF de anúncios OLX, promover miniaturas `thumbs120x120` → `thumbs700x500`, sanitizar `?` de emojis em `specs`, limpar textos placeholder e padronizar siglas de hardware nos títulos.
 
 ### Aplicar nova migration no D1
 1. Crie `migrations/0002_<descricao>.sql`.
@@ -201,11 +201,11 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 
 ---
 
-## 8. Backlog Técnico (GitHub Issues) e Limitações Conhecidas
+## 8. Governança (GitHub Issues) e Limitações Conhecidas
 
-O acompanhamento evolutivo do projeto é gerido via **GitHub Issues** (`cost-12/mycost`, Milestone `v1.1 — Evolução Curadoria & Hub`):
+O acompanhamento evolutivo do projeto é gerido via **GitHub Issues** (`cost-12/mycost`):
 
-- **Issue `#1` (Ação operacional pendente em produção)**: a rota `POST /api/admin/maintenance/canonicalize` e o botão **Higienizar D1** já estão em produção; basta acioná-lo no painel Admin para normalizar os 3 registros legados no D1.
-- **Issues `#2` e `#3`**: implementadas no código (Cron Apify opt-in `auto_track` + alertas Webhook com cooldown em `migrations/0002_auto_track_alerts.sql`; comparação lado a lado de 2–3 produtos e exportação JSON). Requer aplicar a migração `0002` no D1 remoto (`npm run db:migrate:remote`) e, opcionalmente, cadastrar o segredo `ALERT_WEBHOOK_URL`.
+- **Milestone `v1.1` (Concluído — `#1` a `#5`)**: higienização D1, Cron Apify opt-in com Webhook Discord/Telegram e cooldown, comparação lado a lado (2–3 produtos), exportação JSON, debounce em `#notas` e higiene estrutural.
+- **Milestone `v1.2` (`#6` a `#11`)**: botão de 1 clique para ativar/desativar notificações de preço por produto + filtro `Monitorados (Cron)`, sparkline com *carry-forward* por loja e deltas `%` isolados por plataforma, miniaturas OLX `thumbs700x500` em moldura dark glass, specs estruturadas em tópicos sem `?`, enriquecimento OLX (`?lis=`, UF automática, siglas de hardware) e ordenação da vitrine/scroll-spy.
 - **Cobertura de `npm run lint`**: valida TypeScript de `vite.config.ts` e `worker/*.ts`, mas o JavaScript inline de `index.html` não é checado pelo `tsc` (validar via build + parser de scripts/browser).
 - **Fontes externas**: `Inter Tight` e `JetBrains Mono` dependem de `fonts.googleapis.com` (com fallback automático para fontes de sistema offline).

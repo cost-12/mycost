@@ -1647,9 +1647,17 @@ html:not(.motion-on) .btn-primary:hover::before {
 }
 
 .deals-search-input {
-  width: min(100%, 280px);
-  flex: 0 1 280px;
+  width: min(100%, 260px);
+  flex: 1 1 200px;
   height: 40px;
+}
+
+.deals-sort-select {
+  height: 40px;
+  min-height: 40px;
+  width: auto;
+  min-width: 165px;
+  padding: 0 10px;
 }
 
 .deals-form-panel {
@@ -1728,7 +1736,7 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 .deal-specs {
   color: var(--muted);
-  margin-top: 4px;
+  margin-top: 10px;
 }
 
 .deal-title-wrap {
@@ -1742,10 +1750,9 @@ html:not(.motion-on) .btn-primary:hover::before {
   width: 60px;
   height: 60px;
   flex-shrink: 0;
-  object-fit: contain;
-  background-color: #FFFFFF;
+  object-fit: cover;
+  background-color: rgba(10, 10, 10, 0.06);
   border: 1px solid rgba(10, 10, 10, 0.22);
-  padding: 4px;
 }
 
 .deal-title-clamp {
@@ -1754,6 +1761,51 @@ html:not(.motion-on) .btn-primary:hover::before {
   -webkit-box-orient: vertical;
   overflow: hidden;
   line-height: 1.24;
+}
+
+@media (min-width: 768px) {
+  .deal-title-clamp {
+    min-height: calc(2 * 1.24em);
+  }
+}
+
+.deal-spec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.deal-spec-list li {
+  position: relative;
+  padding-left: 12px;
+  line-height: 1.38;
+}
+
+.deal-spec-list li::before {
+  content: "·";
+  position: absolute;
+  left: 2px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.deal-modal-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.deal-modal-hero .deal-thumb {
+  width: 76px;
+  height: 76px;
+}
+
+.deal-modal-hero .dialog-spec-box {
+  flex: 1;
+  min-width: 0;
 }
 
 .deal-specs-clamp {
@@ -1920,7 +1972,7 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 .compare-col-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
 }
 
@@ -1987,11 +2039,33 @@ html:not(.motion-on) .btn-primary:hover::before {
 
 .deal-foot-admin {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 8px 12px;
   padding-top: 8px;
   border-top: 1px dashed rgba(10, 10, 10, 0.16);
+}
+
+.deal-alert-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ink);
+  background-color: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.deal-alert-toggle.is-on {
+  background-color: var(--mint);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .deal-badge-row {
@@ -3358,8 +3432,27 @@ html[data-theme="liquid"] .alert-log-row {
 
 html[data-theme="liquid"] .deal-thumb {
   border-radius: var(--r-sm);
+  border-color: rgba(255, 255, 255, 0.16);
+  background-color: rgba(10, 14, 28, 0.78);
+  object-fit: cover;
+}
+
+html[data-theme="liquid"] .deal-alert-toggle {
+  border-radius: 6px;
   border-color: rgba(255, 255, 255, 0.18);
-  background-color: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--lq-muted);
+}
+
+html[data-theme="liquid"] .deal-alert-toggle:hover {
+  border-color: rgba(0, 240, 255, 0.45);
+  color: #FFFFFF;
+}
+
+html[data-theme="liquid"] .deal-alert-toggle.is-on {
+  border-color: rgba(16, 185, 129, 0.58);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(0, 240, 255, 0.16));
+  color: #A7F3D0;
 }
 
 html[data-theme="liquid"] .deal-spread-track {
@@ -3822,6 +3915,16 @@ const I18N = {
       exportedOk: (n) => `Snapshot JSON exportado (${n} produtos).`,
       autoTrackBadge: "Cron ativo",
       autoTrackLabel: "Monitoramento automático (Cron diário Apify + alerta Webhook)",
+      alertOnBtn: "🔔 Alerta ativo",
+      alertOffBtn: "🔕 Ativar alerta",
+      trackedFilter: "Monitorados (Cron)",
+      sortLabel: "Ordenar achados",
+      sortOptions: {
+        recent: "Ordenar: Mais recentes",
+        price_asc: "Ordenar: Menor preço",
+        target_near: "Ordenar: Perto do alvo",
+        savings_desc: "Ordenar: Maior economia"
+      },
       cronRunBtn: "Checar Cron",
       alertsBtn: "Alertas",
       canonicalizeBtn: "Higienizar D1",
@@ -4096,6 +4199,16 @@ const I18N = {
       exportedOk: (n) => `JSON snapshot exported (${n} products).`,
       autoTrackBadge: "Auto-track",
       autoTrackLabel: "Auto-track (Daily Apify Cron + Webhook alert)",
+      alertOnBtn: "🔔 Alert on",
+      alertOffBtn: "🔕 Enable alert",
+      trackedFilter: "Tracked (Cron)",
+      sortLabel: "Sort deals",
+      sortOptions: {
+        recent: "Sort: Newest",
+        price_asc: "Sort: Lowest price",
+        target_near: "Sort: Closest to target",
+        savings_desc: "Sort: Biggest savings"
+      },
       cronRunBtn: "Run Cron",
       alertsBtn: "Alerts",
       canonicalizeBtn: "Clean D1",
@@ -4730,6 +4843,8 @@ const APP = (() => {
     dealsCat: "all",
     dealsCond: "all",
     dealsStatus: "all",
+    dealsTrackedOnly: false,
+    dealsSort: "recent",
     dealsQuery: "",
     dealsFormOpen: false,
     dealsDraftOffers: [],
@@ -5508,6 +5623,12 @@ const APP = (() => {
           <div class="col-full deals-toolbar">
             <div class="deals-toolbar-left">
               <input type="search" class="text-input deals-search-input" id="deals-search" placeholder="${esc(t.deals.searchPlaceholder)}" value="${esc(state.dealsQuery)}" aria-label="${esc(t.deals.searchPlaceholder)}">
+              <select class="select-input t-micro deals-sort-select" id="deals-sort" aria-label="${esc(t.deals.sortLabel)}">
+                <option value="recent" ${state.dealsSort === "recent" ? "selected" : ""}>${esc(t.deals.sortOptions.recent)}</option>
+                <option value="price_asc" ${state.dealsSort === "price_asc" ? "selected" : ""}>${esc(t.deals.sortOptions.price_asc)}</option>
+                <option value="target_near" ${state.dealsSort === "target_near" ? "selected" : ""}>${esc(t.deals.sortOptions.target_near)}</option>
+                <option value="savings_desc" ${state.dealsSort === "savings_desc" ? "selected" : ""}>${esc(t.deals.sortOptions.savings_desc)}</option>
+              </select>
               <span class="t-micro t-mono fw-600" id="deals-count" aria-live="polite"></span>
             </div>
             <div class="deals-toolbar-right">
@@ -6816,14 +6937,23 @@ const APP = (() => {
     "Conferir frete, reputação e estado do anúncio."
   ]);
 
+  const BR_UFS_CLIENT = new Set([
+    "ac", "al", "ap", "am", "ba", "ce", "df", "es", "go", "ma", "mt", "ms", "mg",
+    "pa", "pb", "pr", "pe", "pi", "rj", "rn", "rs", "ro", "rr", "sc", "sp", "se", "to"
+  ]);
+
   const TECH_ACRONYMS_CLIENT = {
     "5g": "5G", "4g": "4G", "nfc": "NFC", "oled": "OLED", "amoled": "AMOLED",
     "ips": "IPS", "va": "VA", "lcd": "LCD", "led": "LED", "hd": "HD", "fhd": "FHD",
     "qhd": "QHD", "4k": "4K", "hdr": "HDR", "ram": "RAM", "ssd": "SSD", "nvme": "NVMe",
     "hdd": "HDD", "usb": "USB", "usbc": "USB-C", "usb-c": "USB-C", "hdmi": "HDMI", "wifi": "Wi-Fi", "wi-fi": "Wi-Fi",
-    "rgb": "RGB", "hz": "Hz", "gb": "GB", "tb": "TB", "mp": "MP", "mah": "mAh",
-    "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU", "rtx": "RTX", "rx": "RX",
-    "pc": "PC", "ps5": "PS5", "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL",
+    "rgb": "RGB", "argb": "ARGB", "hz": "Hz", "mhz": "MHz", "ghz": "GHz", "gb": "GB", "tb": "TB", "mb": "MB", "mp": "MP", "mah": "mAh", "pfc": "PFC",
+    "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU", "rtx": "RTX", "rx": "RX", "gtx": "GTX",
+    "geforce": "GeForce", "radeon": "Radeon", "gddr5": "GDDR5", "gddr6": "GDDR6",
+    "ddr4": "DDR4", "ddr5": "DDR5", "i3": "i3", "i5": "i5", "i7": "i7", "i9": "i9",
+    "asus": "ASUS", "msi": "MSI", "gigabyte": "Gigabyte", "galax": "GALAX", "corsair": "Corsair",
+    "kingston": "Kingston", "xpg": "XPG", "tgt": "TGT",
+    "pc": "PC", "ps5": "PS5", "ps4": "PS4", "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL",
     "iphone": "iPhone", "ipad": "iPad", "macbook": "MacBook", "thinkpad": "ThinkPad",
     "ultragear": "UltraGear", "galaxy": "Galaxy", "ryzen": "Ryzen", "intel": "Intel",
     "amd": "AMD", "nvidia": "NVIDIA", "samsung": "Samsung", "apple": "Apple",
@@ -6834,6 +6964,52 @@ const APP = (() => {
   function hasMeaningfulText(val) {
     const s = String(val || "").trim();
     return Boolean(s && !GENERIC_PLACEHOLDERS.has(s));
+  }
+
+  function upgradeImageUrlClient(raw) {
+    const clean = safeUrl(raw);
+    if (!clean) return "";
+    return clean.replace(
+      /^(https:\/\/img\.olx\.com\.br\/)thumbs(?:120x120|256x256)(\/)/i,
+      "$1thumbs700x500$2"
+    );
+  }
+
+  function extractLocationClient(u) {
+    try {
+      const m = String(u.hostname || "").toLowerCase().match(/^([a-z]{2})\.olx\.com\.br$/);
+      if (m && BR_UFS_CLIENT.has(m[1])) return m[1].toUpperCase();
+    } catch {}
+    return "";
+  }
+
+  function sanitizeSpecsClient(raw) {
+    const str = String(raw || "");
+    if (!str.trim()) return "";
+    return str
+      .replace(/(?:^|\s{2,}|\n)\?\s+/g, m => (m.startsWith("\n") ? "\n- " : m.trimStart() === m ? "- " : " - "))
+      .replace(/\s+\?\s+(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ])/g, " - ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
+  function parseSpecItems(raw) {
+    const clean = sanitizeSpecsClient(raw);
+    if (!clean) return [];
+    let parts = clean.split(/\r?\n|;\s+|\s+·\s+|\s+-\s+/);
+    if (parts.length <= 1 && clean.includes(", ") && clean.length > 90) {
+      parts = clean.split(/,\s+/);
+    }
+    return parts
+      .map(s => s.replace(/^[-•·?\s]+/, "").replace(/[;\s]+$/, "").trim())
+      .filter(Boolean);
+  }
+
+  function renderStructuredSpecsHtml(raw) {
+    const items = parseSpecItems(raw);
+    if (items.length === 0) return "—";
+    if (items.length === 1) return esc(items[0]);
+    return `<ul class="deal-spec-list">${items.map(it => `<li>${esc(it)}</li>`).join("")}</ul>`;
   }
 
   function getDealAdminSecret() {
@@ -6849,12 +7025,26 @@ const APP = (() => {
 
   function formatSmartTitleClient(raw) {
     const lowerSet = new Set(["de", "da", "do", "das", "dos", "com", "em", "para", "por", "e", "ou"]);
-    return String(raw || "").replace(/\s+/g, " ").trim().split(" ").map((word, idx) => {
+    const expanded = String(raw || "")
+      .replace(/\b(rtx|gtx|rx)(\d{3,4}[a-z]{0,2})\b/gi, (_, p, n) => `${p.toUpperCase()} ${n.toUpperCase()}`)
+      .replace(/\s+/g, " ")
+      .trim();
+    return expanded.split(" ").map((word, idx) => {
       const low = word.toLowerCase();
       if (TECH_ACRONYMS_CLIENT[low]) return TECH_ACRONYMS_CLIENT[low];
       if (/^ip\d{2}$/i.test(word)) return word.toUpperCase();
-      if (/^\d+(gb|tb|mb|mp|hz|w|mah)$/i.test(word)) {
-        return word.replace(/(gb|tb|mb|mp|hz|w|mah)$/i, u => u.toLowerCase() === "hz" ? "Hz" : u.toLowerCase() === "mah" ? "mAh" : u.toUpperCase());
+      if (/^\d{4,5}[a-z]{1,3}\d?[a-z]?$/i.test(word) && !/^\d+(gb|tb|mb|mp|hz|mhz|ghz|w|mah)$/i.test(word)) {
+        return word.toUpperCase();
+      }
+      if (/^\d+(?:\.\d+)?(gb|tb|mb|mp|hz|mhz|ghz|w|mah)$/i.test(word)) {
+        return word.replace(/(gb|tb|mb|mp|hz|mhz|ghz|w|mah)$/i, u => {
+          const lu = u.toLowerCase();
+          if (lu === "hz") return "Hz";
+          if (lu === "mhz") return "MHz";
+          if (lu === "ghz") return "GHz";
+          if (lu === "mah") return "mAh";
+          return lu.toUpperCase();
+        });
       }
       if (/^[a-z]\d{2,3}$/i.test(word)) return word.toUpperCase();
       if (idx > 0 && lowerSet.has(low)) return low;
@@ -6879,7 +7069,7 @@ const APP = (() => {
         else if (wid) u.searchParams.set("wid", wid);
         return u.toString();
       }
-      const stripPrefixes = ["utm_", "matt_", "fbclid", "gclid", "srsltid", "dib", "__mk_", "crid", "sprefix", "qid", "ufe", "ref", "tracking_id", "sid"];
+      const stripPrefixes = ["utm_", "matt_", "fbclid", "gclid", "srsltid", "dib", "__mk_", "crid", "sprefix", "qid", "ufe", "ref", "tracking_id", "sid", "lis"];
       u.hash = "";
       for (const k of Array.from(u.searchParams.keys())) {
         const kl = k.toLowerCase();
@@ -6927,14 +7117,15 @@ const APP = (() => {
         [/(^|\.)facebook\.com$/, "Facebook Marketplace", "used"],
         [/(^|\.)trocafone\.com\.br$/, "Trocafone", "refurbished"]
       ];
+      const loc = extractLocationClient(u);
       for (const [re, name, cond] of rules) {
         if (re.test(host)) {
-          return { platform: name, condition: path.includes("usado") ? "used" : cond, slugTitle: guessTitleFromUrlClient(u), cleanUrl: cleanStr };
+          return { platform: name, condition: path.includes("usado") ? "used" : cond, slugTitle: guessTitleFromUrlClient(u), cleanUrl: cleanStr, location: loc };
         }
       }
-      return { platform: host.replace(/^www\./, ""), condition: "new", slugTitle: guessTitleFromUrlClient(u), cleanUrl: cleanStr };
+      return { platform: host.replace(/^www\./, ""), condition: "new", slugTitle: guessTitleFromUrlClient(u), cleanUrl: cleanStr, location: loc };
     } catch {
-      return { platform: "", condition: "used", slugTitle: "", cleanUrl: safeUrl(rawUrl) };
+      return { platform: "", condition: "used", slugTitle: "", cleanUrl: safeUrl(rawUrl), location: "" };
     }
   }
 
@@ -6976,28 +7167,62 @@ const APP = (() => {
   }
 
   /**
-   * Groups snapshots by unique calendar date (YYYY-MM-DD) so multiple stores logged
-   * on the same day never produce misleading time-series zig-zags.
+   * Computes daily true best market price using per-platform carry-forward so
+   * refreshing only one store on a later date never creates false price spikes.
    */
   function aggregateHistoryByDate(history, fallbackPrice) {
-    const byDate = new Map();
-    for (const h of history || []) {
-      const d = String(h.date || "").slice(0, 10);
-      const p = Number(h.price);
-      if (!d || !Number.isFinite(p) || p <= 0) continue;
-      const cur = byDate.get(d);
-      if (!cur) byDate.set(d, { date: d, minPrice: p, maxPrice: p, count: 1 });
-      else {
-        cur.minPrice = Math.min(cur.minPrice, p);
-        cur.maxPrice = Math.max(cur.maxPrice, p);
-        cur.count++;
+    const valid = (history || [])
+      .map(h => ({
+        date: String(h.date || "").slice(0, 10),
+        platform: String(h.platform || "store").trim().toLowerCase(),
+        price: Number(h.price)
+      }))
+      .filter(h => h.date && Number.isFinite(h.price) && h.price > 0)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (valid.length === 0) {
+      return fallbackPrice > 0
+        ? [{ date: isoDateOffset(0), minPrice: fallbackPrice, maxPrice: fallbackPrice, count: 1 }]
+        : [];
+    }
+
+    const grouped = new Map();
+    for (const item of valid) {
+      const arr = grouped.get(item.date) || [];
+      arr.push(item);
+      grouped.set(item.date, arr);
+    }
+
+    const dates = Array.from(grouped.keys()).sort();
+    const latestByPlatform = new Map();
+    const list = [];
+
+    for (const date of dates) {
+      const dayItems = grouped.get(date) || [];
+      const dayPlatformMin = new Map();
+      for (const item of dayItems) {
+        const cur = dayPlatformMin.get(item.platform);
+        dayPlatformMin.set(item.platform, cur === undefined ? item.price : Math.min(cur, item.price));
       }
+      for (const [plat, p] of dayPlatformMin.entries()) {
+        latestByPlatform.set(plat, p);
+      }
+      const activePrices = Array.from(latestByPlatform.values());
+      list.push({
+        date,
+        minPrice: Math.min(...activePrices),
+        maxPrice: Math.max(...activePrices),
+        count: activePrices.length
+      });
     }
-    const list = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
-    if (list.length === 0 && fallbackPrice > 0) {
-      list.push({ date: isoDateOffset(0), minPrice: fallbackPrice, maxPrice: fallbackPrice, count: 1 });
-    }
+
     return list;
+  }
+
+  function formatDayMonth(iso) {
+    if (!iso || !iso.includes("-")) return iso || "";
+    const parts = iso.split("-");
+    return `${parts[2]}/${parts[1]}`;
   }
 
   function renderSparklineSvg(history, targetPrice, bestPrice, maxOfferPrice) {
@@ -7037,20 +7262,18 @@ const APP = (() => {
       `;
     }
 
-    // Multiple distinct dates: plot daily minimum price evolution + optional daily range ticks
-    const allVals = daily.flatMap(d => [d.minPrice, d.maxPrice]);
-    const minV = Math.min(...allVals, targetNum || Infinity);
-    const maxV = Math.max(...allVals, targetNum || 0);
+    // Multiple distinct dates: dedicated Y-axis for the daily lowest market price trend
+    const seriesVals = daily.map(d => d.minPrice);
+    const minV = Math.min(...seriesVals, targetNum || Infinity);
+    const maxV = Math.max(...seriesVals, targetNum || 0);
     const span = Math.max(maxV - minV, maxV * 0.08, 1);
-    const w = 240, h = 54, px = 6, py = 7;
+    const w = 240, h = 54, px = 8, py = 8;
     const plotW = w - px * 2, plotH = h - py * 2;
     const toY = v => Number((py + (1 - (v - minV) / span) * plotH).toFixed(1));
     const coords = daily.map((d, idx) => ({
       x: Number((px + (idx / (daily.length - 1)) * plotW).toFixed(1)),
       yMin: toY(d.minPrice),
-      yMax: toY(d.maxPrice),
-      date: d.date,
-      count: d.count
+      date: d.date
     }));
     const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x} ${c.yMin}`).join(" ");
     const strokeCol = state.theme === "liquid" ? "#00F0FF" : "#2370E8";
@@ -7059,17 +7282,14 @@ const APP = (() => {
     const targetLine = targetNum !== null
       ? `<line x1="${px}" y1="${toY(targetNum)}" x2="${w - px}" y2="${toY(targetNum)}" stroke="${targetCol}" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/>`
       : "";
-    const rangeTicks = coords
-      .filter(c => c.count > 1 && Math.abs(c.yMax - c.yMin) > 2)
-      .map(c => `<line x1="${c.x}" y1="${c.yMax}" x2="${c.x}" y2="${c.yMin}" stroke="${strokeCol}" stroke-width="1.5" opacity="0.35"/>`)
-      .join("");
     const dots = coords.map((c, idx) =>
-      `<circle cx="${c.x}" cy="${c.yMin}" r="${idx === coords.length - 1 ? 3.2 : 2.2}" fill="${idx === coords.length - 1 ? dotCol : strokeCol}"/>`
+      `<circle cx="${c.x}" cy="${c.yMin}" r="${idx === coords.length - 1 ? 3.2 : 2.3}" fill="${idx === coords.length - 1 ? dotCol : strokeCol}"/>`
     ).join("");
-    const minObs = Math.min(...daily.map(d => d.minPrice));
-    const maxObs = Math.max(...daily.map(d => d.minPrice));
-    const firstLabel = formatPeriodShort(daily[0].date);
-    const lastLabel = formatPeriodShort(daily[daily.length - 1].date);
+    const minObs = Math.min(...seriesVals);
+    const maxObs = Math.max(...seriesVals);
+    const sameMonth = daily[0].date.slice(0, 7) === daily[daily.length - 1].date.slice(0, 7);
+    const firstLabel = sameMonth ? formatDayMonth(daily[0].date) : formatPeriodShort(daily[0].date);
+    const lastLabel = sameMonth ? formatDayMonth(daily[daily.length - 1].date) : formatPeriodShort(daily[daily.length - 1].date);
 
     return `
       <div class="deal-spark-box">
@@ -7079,7 +7299,6 @@ const APP = (() => {
         </div>
         <svg class="deal-spark-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolução do menor preço por data">
           ${targetLine}
-          ${rangeTicks}
           <path d="${lineD}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           ${dots}
         </svg>
@@ -7099,23 +7318,30 @@ const APP = (() => {
       conditionScope: d.condition_scope || "used",
       status: d.status || "pesquisando",
       targetPrice: d.target_price,
-      specs: d.specs || "",
+      specs: sanitizeSpecsClient(d.specs || ""),
       pros: d.pros || "",
       cons: d.cons || "",
       verdict: d.verdict || "",
-      imageUrl: d.image_url || "",
+      imageUrl: upgradeImageUrlClient(d.image_url || ""),
       autoTrack: Boolean(d.auto_track),
       lastAlertedAt: d.last_alerted_at || null,
       lastAlertedPrice: d.last_alerted_price ?? null,
-      offers: (d.offers || []).map(o => ({
-        id: o.id,
-        platform: o.platform,
-        url: o.url,
-        condition: o.condition || "used",
-        price: Number(o.current_price),
-        label: [o.label, o.shipping_info, o.location].filter(Boolean).join(" · "),
-        recordedAt: o.recorded_at || isoDateOffset(0)
-      })),
+      offers: (d.offers || []).map(o => {
+        let inferredLoc = o.location || "";
+        if (!inferredLoc && o.url) {
+          try { inferredLoc = extractLocationClient(new URL(safeUrl(o.url))); } catch {}
+        }
+        return {
+          id: o.id,
+          platform: o.platform,
+          url: o.url,
+          condition: o.condition || "used",
+          price: Number(o.current_price),
+          location: inferredLoc,
+          label: [o.label, o.shipping_info, inferredLoc].filter(Boolean).join(" · "),
+          recordedAt: o.recorded_at || isoDateOffset(0)
+        };
+      }),
       history: (d.history || []).map(h => ({
         id: h.id,
         date: h.recorded_at,
@@ -7125,6 +7351,43 @@ const APP = (() => {
         note: h.note || ""
       }))
     };
+  }
+
+  async function toggleDealAutoTrack(dealId, triggerBtn, onDone) {
+    const deal = state.deals.find(item => item.id === dealId);
+    if (!deal || !state.dealsAdminUnlocked) return;
+    const nextVal = !Boolean(deal.autoTrack);
+    if (triggerBtn) triggerBtn.disabled = true;
+
+    if (state.dealsApiAvailable && getDealAdminSecret()) {
+      try {
+        await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auto_track: nextVal })
+        });
+        deal.autoTrack = nextVal;
+        state.dealsAutoTrackCount = state.deals.filter(x => x.autoTrack).length;
+        state.dealsAdminStatusMsg = nextVal
+          ? `Alerta de preço ativado para "${deal.name}" (Cron diário).`
+          : `Alerta de preço desativado para "${deal.name}".`;
+        syncDealsAdminChrome();
+        renderDeals();
+        if (typeof onDone === "function") onDone(true, nextVal);
+      } catch (err) {
+        state.dealsAdminStatusMsg = `Erro ao alternar alerta no D1: ${err.message}`;
+        syncDealsAdminChrome();
+        if (triggerBtn) triggerBtn.disabled = false;
+        if (typeof onDone === "function") onDone(false, deal.autoTrack, err.message);
+      }
+      return;
+    }
+
+    deal.autoTrack = nextVal;
+    state.dealsAutoTrackCount = state.deals.filter(x => x.autoTrack).length;
+    storageSet(KEYS.deals, state.deals);
+    renderDeals();
+    if (typeof onDone === "function") onDone(true, nextVal);
   }
 
   async function adminApiRequest(path, options) {
@@ -7272,7 +7535,7 @@ const APP = (() => {
     const winnerHref = (winnerBestOffer && safeUrl(winnerBestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(winnerEntry.deal.name)}`;
 
     const colsHeaderHtml = entries.map(({ deal, stats }) => {
-      const safeThumb = deal.imageUrl ? safeUrl(deal.imageUrl) : "";
+      const safeThumb = deal.imageUrl ? upgradeImageUrlClient(deal.imageUrl) : "";
       const isWinner = minOverallPrice !== null && stats.bestPrice === minOverallPrice;
       return `
         <th class="${isWinner ? "compare-winner-cell" : ""}">
@@ -7347,7 +7610,7 @@ const APP = (() => {
               `<td><span class="deal-chip ${deal.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used"}">${esc(t.conditions[deal.conditionScope] || deal.conditionScope)}</span></td>`
             )}
             ${makeRow(t.compareRows.specs, ({ deal }) =>
-              `<td class="t-micro t-mono">${hasMeaningfulText(deal.specs) ? esc(deal.specs) : "—"}</td>`
+              `<td class="t-micro t-mono">${hasMeaningfulText(deal.specs) ? renderStructuredSpecsHtml(deal.specs) : "—"}</td>`
             )}
             ${makeRow(t.compareRows.pros, ({ deal }) =>
               `<td class="t-micro">${hasMeaningfulText(deal.pros) ? esc(deal.pros) : "—"}</td>`
@@ -7585,10 +7848,17 @@ const APP = (() => {
     const statusWrap = document.getElementById("deals-status-filters");
     statusWrap.innerHTML = [
       `<button type="button" class="filter-btn t-micro" data-deal-status="all" aria-pressed="${state.dealsStatus === "all"}">${esc(t.allStatus)}</button>`,
-      ...["promocao", "pesquisando", "comprado"].map(st => `<button type="button" class="filter-btn t-micro" data-deal-status="${st}" aria-pressed="${state.dealsStatus === st}">${esc(t.statuses[st])}</button>`)
+      ...["promocao", "pesquisando", "comprado"].map(st => `<button type="button" class="filter-btn t-micro" data-deal-status="${st}" aria-pressed="${state.dealsStatus === st}">${esc(t.statuses[st])}</button>`),
+      `<button type="button" class="filter-btn t-micro" data-deal-tracked="1" aria-pressed="${state.dealsTrackedOnly ? "true" : "false"}">${esc(t.trackedFilter)}</button>`
     ].join("");
 
     statusWrap.addEventListener("click", e => {
+      const trackedBtn = e.target.closest("button[data-deal-tracked]");
+      if (trackedBtn) {
+        state.dealsTrackedOnly = !state.dealsTrackedOnly;
+        renderDeals();
+        return;
+      }
       const btn = e.target.closest("button[data-deal-status]");
       if (!btn) return;
       state.dealsStatus = btn.dataset.dealStatus;
@@ -7600,6 +7870,14 @@ const APP = (() => {
       state.dealsQuery = search.value;
       renderDeals();
     });
+
+    const sortSel = document.getElementById("deals-sort");
+    if (sortSel) {
+      sortSel.addEventListener("change", () => {
+        state.dealsSort = sortSel.value || "recent";
+        renderDeals();
+      });
+    }
 
     const adminToggleBtn = document.getElementById("deals-admin-toggle-btn");
     const adminSecretInput = document.getElementById("deal-admin-secret");
@@ -7705,9 +7983,14 @@ const APP = (() => {
       if (info.platform) {
         linkPlatInput.value = info.platform;
         linkCondInput.value = info.condition;
-        linkHintEl.textContent = `Detectado: ${info.platform} (${t.conditions[info.condition] || info.condition}) · URL limpa automaticamente`;
+        const locHint = info.location ? ` · UF ${info.location}` : "";
+        linkHintEl.textContent = `Detectado: ${info.platform} (${t.conditions[info.condition] || info.condition}${locHint}) · URL limpa automaticamente`;
         if (!dealNameInput.value.trim() && info.slugTitle) {
           dealNameInput.value = info.slugTitle;
+        }
+        const noteInput = document.getElementById("deal-link-note");
+        if (noteInput && !noteInput.value.trim() && info.location) {
+          noteInput.value = info.location;
         }
       }
     });
@@ -8052,9 +8335,13 @@ const APP = (() => {
     `;
     }).join("");
 
-    const historyHtml = stats.history.map((h, idx) => {
-      const prev = idx > 0 ? Number(stats.history[idx - 1].price) : null;
-      const deltaPct = prev && prev > 0 ? Math.round(((Number(h.price) - prev) / prev) * 100) : null;
+    const lastPriceByPlatform = new Map();
+    const historyHtml = stats.history.map(h => {
+      const platKey = String(h.platform || "").trim().toLowerCase();
+      const prev = lastPriceByPlatform.has(platKey) ? lastPriceByPlatform.get(platKey) : null;
+      const curPrice = Number(h.price);
+      const deltaPct = prev && prev > 0 ? Math.round(((curPrice - prev) / prev) * 100) : null;
+      if (Number.isFinite(curPrice) && curPrice > 0) lastPriceByPlatform.set(platKey, curPrice);
       const deltaBadge = deltaPct !== null && deltaPct !== 0
         ? `<span class="t-mono" style="color:${deltaPct < 0 ? "#10B981" : "#FF5A5A"};">${deltaPct > 0 ? "+" : ""}${deltaPct}%</span>`
         : "";
@@ -8076,9 +8363,12 @@ const APP = (() => {
     }).join("");
 
     const adminControlsHtml = isAdmin ? `
-      <div class="deal-modal-section" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+      <div class="deal-modal-section" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
         <span class="t-micro t-muted" id="modal-sync-msg" aria-live="polite">${state.dealsApiAvailable ? "Alterações sincronizam automaticamente com o D1." : "Modo local (localStorage)."}</span>
-        ${state.dealsApiAvailable && state.dealsApifyEnabled ? `<button type="button" class="btn-outline btn-sm t-micro" id="modal-refresh-apify-btn">Atualizar preços via Apify</button>` : ""}
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <button type="button" class="deal-alert-toggle t-micro ${deal.autoTrack ? "is-on" : ""}" id="modal-toggle-autotrack-btn" aria-pressed="${deal.autoTrack ? "true" : "false"}">${esc(deal.autoTrack ? t.alertOnBtn : t.alertOffBtn)}</button>
+          ${state.dealsApiAvailable && state.dealsApifyEnabled ? `<button type="button" class="btn-outline btn-sm t-micro" style="height:30px;padding:0 12px;" id="modal-refresh-apify-btn">Atualizar preços via Apify</button>` : ""}
+        </div>
       </div>
 
       <details class="deal-modal-section">
@@ -8151,11 +8441,19 @@ const APP = (() => {
       hasMeaningfulText(deal.verdict) ? `<p class="t-muted"><strong>${esc(t.verdictPrefix)}</strong> ${esc(deal.verdict)}</p>` : ""
     ].filter(Boolean).join("");
 
+    const modalThumbUrl = deal.imageUrl ? upgradeImageUrlClient(deal.imageUrl) : "";
+    const modalHeroHtml = (modalThumbUrl || hasMeaningfulText(deal.specs)) ? `
+      <div class="deal-modal-hero">
+        ${modalThumbUrl ? `<img class="deal-thumb" src="${esc(modalThumbUrl)}" alt="${esc(deal.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+        ${hasMeaningfulText(deal.specs) ? `<div class="t-micro t-mono dialog-spec-box">${renderStructuredSpecsHtml(deal.specs)}</div>` : ""}
+      </div>
+    ` : "";
+
     openDetailDialog({
-      kicker: `${deal.category} · ${t.statuses[deal.status] || deal.status} · ${t.platformsCount(stats.platformCount)}`,
+      kicker: `${deal.category} · ${t.statuses[deal.status] || deal.status} · ${t.platformsCount(stats.platformCount)}${deal.autoTrack ? ` · ${t.autoTrackBadge}` : ""}`,
       title: deal.name,
       bodyHtml: `
-        ${hasMeaningfulText(deal.specs) ? `<p class="t-micro t-mono dialog-spec-box">${esc(deal.specs)}</p>` : ""}
+        ${modalHeroHtml}
         ${renderSparklineSvg(stats.history, deal.targetPrice, stats.bestPrice, stats.maxPrice)}
 
         <div class="deal-modal-section">
@@ -8197,6 +8495,26 @@ const APP = (() => {
           mOfferPlat.value = info.platform;
           mOfferCond.value = info.condition;
         }
+      });
+    }
+
+    const modalAlertBtn = document.getElementById("modal-toggle-autotrack-btn");
+    if (modalAlertBtn) {
+      modalAlertBtn.addEventListener("click", () => {
+        if (modalMsg) modalMsg.textContent = "Atualizando notificação de preço...";
+        toggleDealAutoTrack(deal.id, modalAlertBtn, (ok, nextVal, errMsg) => {
+          if (ok) {
+            openDealComparisonDialog(dealId);
+            const afterMsg = document.getElementById("modal-sync-msg");
+            if (afterMsg) {
+              afterMsg.textContent = nextVal
+                ? "Notificação de preço (Cron diário + Webhook) ativada ✓"
+                : "Notificação de preço desativada.";
+            }
+          } else if (modalMsg) {
+            modalMsg.textContent = `Falha ao atualizar alerta: ${errMsg || "erro"}`;
+          }
+        });
       });
     }
 
@@ -8412,10 +8730,14 @@ const APP = (() => {
     document.querySelectorAll("#deals-status-filters button[data-deal-status]").forEach(btn => {
       btn.setAttribute("aria-pressed", btn.dataset.dealStatus === state.dealsStatus ? "true" : "false");
     });
+    document.querySelectorAll("#deals-status-filters button[data-deal-tracked]").forEach(btn => {
+      btn.setAttribute("aria-pressed", state.dealsTrackedOnly ? "true" : "false");
+    });
 
     const filtered = state.deals.filter(d => {
       if (state.dealsCat !== "all" && d.category !== state.dealsCat) return false;
       if (state.dealsStatus !== "all" && d.status !== state.dealsStatus) return false;
+      if (state.dealsTrackedOnly && !d.autoTrack) return false;
       if (state.dealsCond !== "all") {
         const hasCond = (d.offers || []).some(o => o.condition === state.dealsCond);
         if (!hasCond) return false;
@@ -8425,10 +8747,24 @@ const APP = (() => {
       return normText([d.name, d.category, d.specs, d.pros, d.cons, d.verdict, offerHay].join(" ")).includes(q);
     });
 
-    document.getElementById("deals-count").textContent = t.countLabel(filtered.length, state.deals.length);
+    const sorted = [...filtered];
+    if (state.dealsSort === "price_asc") {
+      sorted.sort((a, b) => (computeDealStats(a).bestPrice || Infinity) - (computeDealStats(b).bestPrice || Infinity));
+    } else if (state.dealsSort === "target_near") {
+      const gapScore = d => {
+        const s = computeDealStats(d);
+        if (!s.targetNum || !s.bestPrice) return 999999;
+        return ((s.bestPrice - s.targetNum) / s.targetNum);
+      };
+      sorted.sort((a, b) => gapScore(a) - gapScore(b));
+    } else if (state.dealsSort === "savings_desc") {
+      sorted.sort((a, b) => computeDealStats(b).savePct - computeDealStats(a).savePct);
+    }
+
+    document.getElementById("deals-count").textContent = t.countLabel(sorted.length, state.deals.length);
     const grid = document.getElementById("deals-grid");
 
-    if (filtered.length === 0) {
+    if (sorted.length === 0) {
       grid.innerHTML = `<div class="empty-state empty-state-paper" style="grid-column:1 / -1;"><p class="t-small">${esc(t.empty)}</p></div>`;
       return;
     }
@@ -8436,13 +8772,14 @@ const APP = (() => {
     const statusOrder = ["pesquisando", "promocao", "comprado"];
     renderDealsCompareBar();
 
-    grid.innerHTML = filtered.map(d => {
+    grid.innerHTML = sorted.map(d => {
       const stats = computeDealStats(d);
       const stLabel = t.statuses[d.status] || d.status;
       const stColor = STATUS_COLORS[d.status] || DATA.tokens.ink;
       const bestOffer = stats.offers[0];
       const offerHref = (bestOffer && safeUrl(bestOffer.url)) || `https://www.google.com/search?q=${encodeURIComponent(d.name)}`;
-      const safeThumbUrl = d.imageUrl ? safeUrl(d.imageUrl) : "";
+      const safeThumbUrl = d.imageUrl ? upgradeImageUrlClient(d.imageUrl) : "";
+      const cleanSpecsCard = sanitizeSpecsClient(d.specs || "").replace(/^[-•·\s]+/, "");
       const condBadgeCls = d.conditionScope === "new" ? "deal-chip-new" : "deal-chip-used";
       const condLabel = t.conditions[d.conditionScope] || d.conditionScope;
       const isComparing = state.dealsCompareIds.includes(d.id);
@@ -8480,21 +8817,25 @@ const APP = (() => {
               </div>
             </div>
 
-            ${hasMeaningfulText(d.specs) ? `<p class="t-micro t-mono deal-specs deal-specs-clamp" title="${esc(d.specs)}">${esc(d.specs)}</p>` : ""}
+            ${hasMeaningfulText(cleanSpecsCard) ? `<p class="t-micro t-mono deal-specs deal-specs-clamp" title="${esc(cleanSpecsCard)}">${esc(cleanSpecsCard)}</p>` : ""}
 
             <div class="deal-offers-box">
-              ${stats.offers.slice(0, 3).map((o, idx) => `
+              ${stats.offers.slice(0, 3).map((o, idx) => {
+                let locBadge = "";
+                if (o.location && !(o.label || "").includes(o.location)) locBadge = ` · ${o.location}`;
+                return `
                 <a class="deal-offer-row ${idx === 0 ? "is-best" : ""}" href="${esc(safeUrl(o.url) || offerHref)}" target="_blank" rel="noopener noreferrer">
                   <div class="deal-offer-left">
                     <span class="deal-offer-plat t-micro">
                       <span>${esc(o.platform)}</span>
-                      <span class="t-muted">· ${esc(t.conditions[o.condition] || o.condition)}</span>
+                      <span class="t-muted">· ${esc(t.conditions[o.condition] || o.condition)}${esc(locBadge)}</span>
                     </span>
                     ${o.label ? `<span class="deal-offer-sub">${esc(o.label)}</span>` : ""}
                   </div>
                   <span class="deal-offer-price t-mono t-micro">${esc(formatBrl(o.price))} ↗</span>
                 </a>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
 
             ${renderSparklineSvg(stats.history, d.targetPrice, stats.bestPrice, stats.maxPrice)}
@@ -8510,8 +8851,11 @@ const APP = (() => {
             </div>
             ${isAdmin ? `
               <div class="deal-foot-admin">
-                <button type="button" class="btn-text t-micro u-anim" style="min-height:30px;" data-deal-add-store="${esc(d.id)}">+ Loja</button>
-                <button type="button" class="btn-text t-micro u-anim" style="min-height:30px;" data-deal-del="${esc(d.id)}">${esc(t.removeBtn)}</button>
+                <button type="button" class="deal-alert-toggle t-micro ${d.autoTrack ? "is-on" : ""}" data-deal-autotrack="${esc(d.id)}" aria-pressed="${d.autoTrack ? "true" : "false"}">${esc(d.autoTrack ? t.alertOnBtn : t.alertOffBtn)}</button>
+                <div style="display:inline-flex;align-items:center;gap:12px;">
+                  <button type="button" class="btn-text t-micro u-anim" style="min-height:30px;" data-deal-add-store="${esc(d.id)}">+ Loja</button>
+                  <button type="button" class="btn-text t-micro u-anim" style="min-height:30px;" data-deal-del="${esc(d.id)}">${esc(t.removeBtn)}</button>
+                </div>
               </div>
             ` : ""}
           </div>
@@ -8520,6 +8864,10 @@ const APP = (() => {
     }).join("");
 
     if (isAdmin) {
+      grid.querySelectorAll("[data-deal-autotrack]").forEach(btn => {
+        btn.addEventListener("click", () => toggleDealAutoTrack(btn.dataset.dealAutotrack, btn));
+      });
+
       grid.querySelectorAll("[data-deal-cycle]").forEach(btn => {
         btn.addEventListener("click", async () => {
           const item = state.deals.find(d => d.id === btn.dataset.dealCycle);
@@ -8582,7 +8930,7 @@ const APP = (() => {
 
     const syncScroll = () => {
       const hh = header.getBoundingClientRect().height || 64;
-      const topY = hh + 6;
+      const topY = hh + 36;
       const botY = window.innerHeight - 28;
       header.classList.toggle("is-scrolled", window.scrollY > 12);
       topBtn.classList.toggle("is-visible", window.scrollY >= window.innerHeight * 0.75);
@@ -8606,7 +8954,11 @@ const APP = (() => {
     };
 
     window.addEventListener("scroll", syncScroll, { passive: true });
-    state.cleanups.push(() => window.removeEventListener("scroll", syncScroll));
+    window.addEventListener("hashchange", syncScroll);
+    state.cleanups.push(() => {
+      window.removeEventListener("scroll", syncScroll);
+      window.removeEventListener("hashchange", syncScroll);
+    });
     syncScroll();
 
     // Stepped reveals
@@ -8646,9 +8998,14 @@ const APP = (() => {
           const caps = await res.json();
           state.dealsAdminUnlocked = true;
           state.dealsApifyEnabled = Boolean(caps.apify_enabled);
-          state.dealsAdminStatusMsg = state.dealsApifyEnabled
-            ? `Admin D1 ativo · Apify pronta (${(caps.apify_platforms || []).join(", ")})`
-            : "Admin D1 ativo";
+          state.dealsWebhookEnabled = Boolean(caps.webhook_enabled);
+          state.dealsAutoTrackCount = Number(caps.auto_track_count || 0);
+          state.dealsAdminStatusMsg = [
+            "Admin D1 ativo",
+            state.dealsApifyEnabled ? `Apify (${(caps.apify_platforms || []).join(", ")})` : "Apify off",
+            state.dealsWebhookEnabled ? "Webhook ✓" : "Webhook off",
+            `Cron: ${state.dealsAutoTrackCount} item(ns)`
+          ].join(" · ");
           await reloadDealsFromWorker(true);
         }
       } catch {}

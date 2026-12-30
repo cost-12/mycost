@@ -25,17 +25,26 @@ const PLATFORM_RULES: PlatformRule[] = [
 
 const BLOCKED_HOSTS = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/i;
 
-const TRACKING_QUERY_PREFIXES = ["utm_", "matt_", "fbclid", "gclid", "mc_", "srsltid", "dib", "__mk_", "crid", "sprefix", "qid", "ufe", "ref", "pf_rd_", "pd_rd_", "content-id", "keywords", "sr", "tracking_id", "sid", "position", "type", "search_layout", "be_origin", "overlay_label"];
+const TRACKING_QUERY_PREFIXES = ["utm_", "matt_", "fbclid", "gclid", "mc_", "srsltid", "dib", "__mk_", "crid", "sprefix", "qid", "ufe", "ref", "pf_rd_", "pd_rd_", "content-id", "keywords", "sr", "tracking_id", "sid", "position", "type", "search_layout", "be_origin", "overlay_label", "lis"];
+
+const BR_UFS = new Set([
+  "ac", "al", "ap", "am", "ba", "ce", "df", "es", "go", "ma", "mt", "ms", "mg",
+  "pa", "pb", "pr", "pe", "pi", "rj", "rn", "rs", "ro", "rr", "sc", "sp", "se", "to",
+]);
 
 const TECH_ACRONYMS: Record<string, string> = {
   "5g": "5G", "4g": "4G", "nfc": "NFC", "oled": "OLED", "amoled": "AMOLED",
   "ips": "IPS", "va": "VA", "lcd": "LCD", "led": "LED", "hd": "HD", "fhd": "FHD",
   "qhd": "QHD", "4k": "4K", "hdr": "HDR", "ram": "RAM", "ssd": "SSD", "nvme": "NVMe",
   "hdd": "HDD", "usb": "USB", "usbc": "USB-C", "usb-c": "USB-C", "hdmi": "HDMI", "dp": "DP",
-  "wifi": "Wi-Fi", "wi-fi": "Wi-Fi", "rgb": "RGB", "hz": "Hz", "gb": "GB", "tb": "TB", "mb": "MB",
-  "mp": "MP", "mah": "mAh", "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU",
-  "rtx": "RTX", "rx": "RX", "gtx": "GTX", "pc": "PC", "ps5": "PS5", "ps4": "PS4",
-  "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL", "ddr4": "DDR4", "ddr5": "DDR5",
+  "wifi": "Wi-Fi", "wi-fi": "Wi-Fi", "rgb": "RGB", "argb": "ARGB", "hz": "Hz", "mhz": "MHz", "ghz": "GHz",
+  "gb": "GB", "tb": "TB", "mb": "MB", "mp": "MP", "mah": "mAh", "pfc": "PFC",
+  "ai": "AI", "ia": "IA", "gpu": "GPU", "cpu": "CPU", "rtx": "RTX", "rx": "RX", "gtx": "GTX",
+  "geforce": "GeForce", "radeon": "Radeon", "gddr5": "GDDR5", "gddr6": "GDDR6",
+  "pc": "PC", "ps5": "PS5", "ps4": "PS4", "tv": "TV", "lg": "LG", "aoc": "AOC", "jbl": "JBL",
+  "ddr4": "DDR4", "ddr5": "DDR5", "i3": "i3", "i5": "i5", "i7": "i7", "i9": "i9",
+  "asus": "ASUS", "msi": "MSI", "gigabyte": "Gigabyte", "galax": "GALAX", "corsair": "Corsair",
+  "kingston": "Kingston", "xpg": "XPG", "tgt": "TGT",
   "iphone": "iPhone", "ipad": "iPad", "macbook": "MacBook", "thinkpad": "ThinkPad",
   "ultragear": "UltraGear", "galaxy": "Galaxy", "ryzen": "Ryzen", "intel": "Intel",
   "amd": "AMD", "nvidia": "NVIDIA", "samsung": "Samsung", "apple": "Apple",
@@ -96,17 +105,62 @@ export function canonicalizeMarketplaceUrl(input: URL): URL {
   return url;
 }
 
+export function upgradeMarketplaceImageUrl(raw: string | null | undefined): string | null {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return null;
+  let upgraded = trimmed.replace(/^http:\/\//i, "https://");
+  // OLX CDN: upgrade tiny 120x120 / 256x256 thumbnails to crisp 700x500 WebP (~18 KB)
+  upgraded = upgraded.replace(
+    /^(https:\/\/img\.olx\.com\.br\/)thumbs(?:120x120|256x256)(\/)/i,
+    "$1thumbs700x500$2"
+  );
+  return upgraded;
+}
+
+export function extractLocationFromUrl(url: URL): string | null {
+  const host = url.hostname.toLowerCase();
+  const olxMatch = host.match(/^([a-z]{2})\.olx\.com\.br$/);
+  if (olxMatch && BR_UFS.has(olxMatch[1])) {
+    return olxMatch[1].toUpperCase();
+  }
+  return null;
+}
+
+export function sanitizeSpecsText(raw: string | null | undefined): string | null {
+  if (raw == null) return null;
+  const cleaned = String(raw)
+    // Replace stripped-emoji '?' bullets (e.g. "? Processador: ... ? Placa de Vídeo:") with clean "- " bullets
+    .replace(/(?:^|\s{2,}|\n)\?\s+/g, (m) => (m.startsWith("\n") ? "\n- " : m.trimStart() === m ? "- " : " - "))
+    .replace(/\s+\?\s+(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ])/g, " - ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned || null;
+}
+
 export function formatSmartTitle(raw: string): string {
-  const words = raw.replace(/\s+/g, " ").trim().split(" ");
+  // Split concatenated GPU models like "Gtx1060" or "Rx580" -> "GTX 1060", "RX 580"
+  const expanded = raw
+    .replace(/\b(rtx|gtx|rx)(\d{3,4}[a-z]{0,2})\b/gi, (_, prefix: string, num: string) => `${prefix.toUpperCase()} ${num.toUpperCase()}`)
+    .replace(/\s+/g, " ")
+    .trim();
+  const words = expanded.split(" ");
   return words
     .map((word, idx) => {
       const lower = word.toLowerCase();
       if (TECH_ACRONYMS[lower]) return TECH_ACRONYMS[lower];
       if (/^ip\d{2}$/i.test(word)) return word.toUpperCase();
-      if (/^\d+(gb|tb|mb|mp|hz|w|mah)$/i.test(word)) {
-        return word.replace(/(gb|tb|mb|mp|hz|w|mah)$/i, (u) => {
+      // Intel/AMD CPU SKU tokens like 10400f, 12400f, 5600g, 5700x3d
+      if (/^\d{4,5}[a-z]{1,3}\d?[a-z]?$/i.test(word) && !/^\d+(gb|tb|mb|mp|hz|mhz|ghz|w|mah)$/i.test(word)) {
+        return word.toUpperCase();
+      }
+      if (/^\d+(?:\.\d+)?(gb|tb|mb|mp|hz|mhz|ghz|w|mah)$/i.test(word)) {
+        return word.replace(/(gb|tb|mb|mp|hz|mhz|ghz|w|mah)$/i, (u) => {
           const lu = u.toLowerCase();
-          return lu === "hz" ? "Hz" : lu === "mah" ? "mAh" : lu.toUpperCase();
+          if (lu === "hz") return "Hz";
+          if (lu === "mhz") return "MHz";
+          if (lu === "ghz") return "GHz";
+          if (lu === "mah") return "mAh";
+          return lu.toUpperCase();
         });
       }
       if (/^[a-z]\d{2,3}$/i.test(word)) return word.toUpperCase();
@@ -205,7 +259,7 @@ export async function parsePublicLinkMetadata(rawUrl: string): Promise<ParsedLin
       parsePriceNumber(extractMetaContent(htmlChunk, "og:price:amount"));
 
     const title = cleanTitle(ldInfo.name || ogTitle || slugTitle);
-    const imageUrl = (ldInfo.image || ogImage || "").replace(/^http:\/\//i, "https://") || null;
+    const imageUrl = upgradeMarketplaceImageUrl(ldInfo.image || ogImage);
 
     return {
       url: url.toString(),
