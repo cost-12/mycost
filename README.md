@@ -26,7 +26,7 @@ O projeto combina:
 | `worker/apify-client.ts` | Cliente da API Apify (`run-sync-get-dataset-items`) para busca e extração em OLX, Mercado Livre, Amazon BR e Shopee BR. |
 | `worker/security.ts` | Allowlist de CORS, headers de segurança HTTP (`applySecurityHeaders`, `jsonResponse`), logs JSON estruturados e autenticação `ADMIN_SECRET` em tempo constante (SHA-256 + `timingSafeEqual`). |
 | `worker/types.ts` / `worker/env.d.ts` | Tipos de domínio (`CuratedDealDTO`, ofertas, snapshots, `PriceAlertRow`) e tipagem dos bindings/handlers do Worker (`DB`, `ASSETS`, `scheduled`, secrets). |
-| `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql` (schema base) e `0002_auto_track_alerts.sql` (`auto_track`, cooldown e `price_alerts`). |
+| `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql` (schema base), `0002_auto_track_alerts.sql` (`auto_track`, cooldown e `price_alerts`) e `0003_new_products_expansion.sql` (9 categorias, `coupon_code`, `payment_info` e alerta `official_promo`). |
 | `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces), Cron Trigger (`0 12 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas. |
 | `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
 | `src/assets/images/` | Backdrops otimizados em WebP (1376×768) do tema `liquid` (`liquid_blur_ambient_*.webp` ~23 KB e `liquid_blur_hero_*.webp` ~35 KB). |
@@ -65,7 +65,7 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | --- | --- | --- | --- |
 | `ADMIN_SECRET` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Chave Bearer exigida em todas as rotas `/api/admin/*`. |
 | `APIFY_API_TOKEN` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Token da Apify usado em `/api/admin/parse-link`, `/api/admin/apify/search`, `/api/admin/products/:id/refresh-apify` e Cron `auto_track`. |
-| `ALERT_WEBHOOK_URL` | Secret (Runtime, opcional) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Webhook Discord, Telegram Bot API (`sendMessage?chat_id=...`) ou JSON/Slack para alertas de preço-alvo ou queda ≥ 10%. |
+| `ALERT_WEBHOOK_URL` | Secret (Runtime, opcional) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Webhook Discord, Telegram Bot API (`sendMessage?chat_id=...`) ou JSON/Slack para alertas de preço-alvo, queda ≥ 10% ou oferta oficial ≥ 15% OFF (`official_promo`). |
 | `ALERT_COOLDOWN_HOURS` | Var (`wrangler.jsonc`) | `"24"` | Janela mínima de deduplicação (horas) entre alertas do mesmo produto (furada apenas se cair mais ≥ 5%). |
 | `ALLOWED_ORIGIN` | Var (`wrangler.jsonc`) | `https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787` | Lista CSV de origens permitidas em CORS (sempre reflete apenas uma origem válida por resposta). |
 | `PUBLIC_DEALS_CACHE_TTL` | Var (`wrangler.jsonc`) | `"300"` | TTL em segundos do cache de borda em `GET /api/deals`. |
@@ -125,12 +125,12 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | `PATCH/DELETE /api/admin/offers/:id` | Edita oferta (gravando snapshot automático quando o preço muda) ou exclui oferta. |
 | `POST /api/admin/products/:id/snapshots` / `DELETE /api/admin/snapshots/:id` | Registra ou remove cotações históricas manuais por período (`YYYY-MM-DD`). |
 
-### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` + `0002_auto_track_alerts.sql`)
+### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` + `0002_auto_track_alerts.sql` + `0003_new_products_expansion.sql`)
 
-- **`curated_products`**: `id`, `name`, `category`, `condition_scope` (`new|used|both`), `status` (`promocao|pesquisando|comprado|arquivado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_featured`, `auto_track` (opt-in Cron), `last_alerted_at`, `last_alerted_price`, `created_at`, `updated_at`.
-- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
+- **`curated_products`**: `id`, `name`, `category` (9 categorias: `Monitores`, `Periféricos`, `Armazenamento`, `PC & Hardware`, `Smartphones`, `Laptops`, `Consoles`, `Bolsas & Cases`, `Mobile/Reposição`), `condition_scope` (`new|used|both`), `status` (`promocao|pesquisando|comprado|arquivado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_featured`, `auto_track` (opt-in Cron), `last_alerted_at`, `last_alerted_price`, `created_at`, `updated_at`.
+- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `coupon_code`, `payment_info`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
 - **`price_snapshots`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `platform`, `condition`, `price`, `recorded_at`, `note`, `created_at`.
-- **`price_alerts`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `alert_type` (`target_reached|price_drop|test`), `previous_price`, `new_price`, `target_price`, `drop_pct`, `platform`, `url`, `delivered`, `delivery_error`, `created_at`.
+- **`price_alerts`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `alert_type` (`target_reached|price_drop|official_promo|test`), `previous_price`, `new_price`, `target_price`, `drop_pct`, `platform`, `url`, `delivered`, `delivery_error`, `created_at`.
 
 ### Apify Store Actors (`worker/apify-client.ts`)
 

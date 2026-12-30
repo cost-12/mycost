@@ -220,6 +220,9 @@ async function refreshProductOffersViaApify(
           offer.id,
           {
             current_price: meta.price,
+            ...(meta.original_price !== undefined ? { original_price: meta.original_price } : {}),
+            ...(meta.shipping_info ? { shipping_info: meta.shipping_info } : {}),
+            ...(meta.payment_info ? { payment_info: meta.payment_info } : {}),
             snapshot_note: `Atualizado via ${sourceLabel} (${offer.platform})`,
           },
           env
@@ -235,7 +238,7 @@ async function refreshProductOffersViaApify(
           },
           meta.price,
           previousPrice,
-          { cooldownHours }
+          { cooldownHours, originalPrice: meta.original_price ?? offer.original_price }
         );
 
         if (evaluation.shouldAlert && updatedOffer) {
@@ -881,6 +884,8 @@ export default {
               original_price: body.original_price ? Number(body.original_price) : null,
               shipping_info: body.shipping_info,
               location: body.location,
+              coupon_code: body.coupon_code,
+              payment_info: body.payment_info,
               recorded_at: body.recorded_at,
             },
             env

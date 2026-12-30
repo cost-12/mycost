@@ -4,7 +4,7 @@ import type { CuratedDealDTO, PriceAlertRow, PriceAlertType, ProductOfferRow } f
 
 export interface AlertEvaluation {
   shouldAlert: boolean;
-  reason: "target_reached" | "price_drop" | "no_trigger" | "cooldown_active";
+  reason: "target_reached" | "price_drop" | "official_promo" | "no_trigger" | "cooldown_active";
   alertType?: Exclude<PriceAlertType, "test">;
   previousPrice: number | null;
   newPrice: number;
@@ -41,11 +41,18 @@ export function evaluatePriceAlertCandidate(
   deal: Pick<CuratedDealDTO, "target_price" | "last_alerted_at" | "last_alerted_price" | "stats">,
   newPrice: number,
   previousPrice: number | null,
-  options: { now?: Date; cooldownHours?: number; minDropPct?: number } = {}
+  options: {
+    now?: Date;
+    cooldownHours?: number;
+    minDropPct?: number;
+    originalPrice?: number | null;
+    minOfficialDiscountPct?: number;
+  } = {}
 ): AlertEvaluation {
   const now = options.now ?? new Date();
   const cooldownHours = Math.max(1, options.cooldownHours ?? 24);
   const minDropPct = options.minDropPct ?? 10;
+  const minOfficialDiscountPct = options.minOfficialDiscountPct ?? 15;
 
   if (!Number.isFinite(newPrice) || newPrice <= 0) {
     return {
@@ -70,10 +77,22 @@ export function evaluatePriceAlertCandidate(
       ? Math.round(((baseline - newPrice) / baseline) * 100)
       : 0;
 
+  const origPrice =
+    options.originalPrice !== null &&
+    options.originalPrice !== undefined &&
+    Number.isFinite(options.originalPrice) &&
+    options.originalPrice > newPrice
+      ? options.originalPrice
+      : null;
+
+  const officialDiscountPct =
+    origPrice !== null ? Math.round(((origPrice - newPrice) / origPrice) * 100) : 0;
+
   const targetReached = deal.target_price !== null && newPrice <= deal.target_price;
   const significantDrop = dropPct >= minDropPct;
+  const officialPromo = officialDiscountPct >= minOfficialDiscountPct;
 
-  if (!targetReached && !significantDrop) {
+  if (!targetReached && !significantDrop && !officialPromo) {
     return {
       shouldAlert: false,
       reason: "no_trigger",
@@ -101,21 +120,25 @@ export function evaluatePriceAlertCandidate(
           previousPrice: baseline,
           newPrice,
           targetPrice: deal.target_price,
-          dropPct,
+          dropPct: Math.max(dropPct, officialDiscountPct),
         };
       }
     }
   }
 
-  const alertType: Exclude<PriceAlertType, "test"> = targetReached ? "target_reached" : "price_drop";
+  const alertType: Exclude<PriceAlertType, "test"> = targetReached
+    ? "target_reached"
+    : significantDrop
+    ? "price_drop"
+    : "official_promo";
   return {
     shouldAlert: true,
     reason: alertType,
     alertType,
-    previousPrice: baseline,
+    previousPrice: alertType === "official_promo" && origPrice ? origPrice : baseline,
     newPrice,
     targetPrice: deal.target_price,
-    dropPct,
+    dropPct: alertType === "official_promo" ? officialDiscountPct : dropPct,
   };
 }
 
@@ -154,6 +177,8 @@ export async function sendWebhookNotification(
       ? "Preço-alvo atingido"
       : payload.alertType === "price_drop"
       ? `Queda de ${payload.dropPct}% detectada`
+      : payload.alertType === "official_promo"
+      ? `Oferta oficial (-${payload.dropPct}% OFF)`
       : "Teste de Webhook — MyCost Monitor";
 
   const summaryLines = [
@@ -176,6 +201,8 @@ export async function sendWebhookNotification(
         ? 0x10b981
         : payload.alertType === "price_drop"
         ? 0x8b5cf6
+        : payload.alertType === "official_promo"
+        ? 0xf59e0b
         : 0x3b82f6;
     requestBody = {
       username: "MyCost Monitor",

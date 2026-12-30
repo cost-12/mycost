@@ -30,6 +30,7 @@ export interface ApifySearchCandidate {
   image_url: string | null;
   location: string | null;
   shipping_info: string | null;
+  payment_info: string | null;
 }
 
 export interface ApifyMultiSearchInput {
@@ -166,6 +167,9 @@ export async function extractSingleUrlViaApify(
     title: normalized.title,
     image_url: normalized.image_url,
     price: normalized.price > 0 ? normalized.price : null,
+    original_price: normalized.original_price,
+    shipping_info: normalized.shipping_info,
+    payment_info: normalized.payment_info,
     fetched_metadata: true,
     note: `Extraído via Apify (${actorSlug}). Confira os dados antes de salvar.`,
   };
@@ -305,6 +309,7 @@ export function normalizeActorRow(
   }
   const location = pickLocation(row) || inferredLoc;
   const shippingInfo = pickShipping(row);
+  const paymentInfo = pickPaymentInfo(row);
   const condition = detectNormalizedCondition(row, fallbackCondition);
 
   return {
@@ -317,6 +322,7 @@ export function normalizeActorRow(
     image_url: imageUrl,
     location,
     shipping_info: shippingInfo,
+    payment_info: paymentInfo,
   };
 }
 
@@ -403,14 +409,38 @@ function pickLocation(row: Record<string, unknown>): string | null {
 }
 
 function pickShipping(row: Record<string, unknown>): string | null {
-  if (row.freeShipping === true || row.isFreeShipping === true) return "Frete grátis";
-  if (row.isPrime === true) return "Amazon Prime";
+  const isFull =
+    row.isFull === true ||
+    row.full === true ||
+    row.fulfillment === "full" ||
+    (typeof row.logisticType === "string" && row.logisticType.toLowerCase() === "fulfillment");
+  if (row.freeShipping === true || row.isFreeShipping === true) {
+    return isFull ? "Frete grátis · Full" : "Frete grátis";
+  }
+  if (row.isPrime === true) return "Amazon Prime · Frete grátis";
   if (row.olxPay === true) return "OLX Pay";
+  if (isFull) return "Mercado Livre Full";
   if (row.shipping && typeof row.shipping === "object") {
     const s = row.shipping as Record<string, unknown>;
-    if (s.free_shipping === true || s.free === true) return "Frete grátis";
+    if (s.free_shipping === true || s.free === true) {
+      return s.logistic_type === "fulfillment" ? "Frete grátis · Full" : "Frete grátis";
+    }
   }
   return pickString(row, ["shippingText", "deliveryInfo"]);
+}
+
+function pickPaymentInfo(row: Record<string, unknown>): string | null {
+  const direct = pickString(row, ["installments", "paymentInfo", "installmentText", "pixDiscount"]);
+  if (direct) return direct.slice(0, 80);
+  if (row.installments && typeof row.installments === "object") {
+    const inst = row.installments as Record<string, unknown>;
+    const qty = Number(inst.quantity ?? inst.count ?? 0);
+    if (qty > 1) {
+      const noInterest = inst.rate === 0 || inst.interestFree === true;
+      return noInterest ? `${qty}x sem juros` : `${qty}x`;
+    }
+  }
+  return null;
 }
 
 function detectNormalizedCondition(

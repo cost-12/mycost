@@ -1,10 +1,12 @@
 export const DEAL_CATEGORIES = [
   "Monitores",
-  "Consoles",
-  "Laptops",
-  "Smartphones",
-  "PC & Hardware",
   "Periféricos",
+  "Armazenamento",
+  "PC & Hardware",
+  "Smartphones",
+  "Laptops",
+  "Consoles",
+  "Bolsas & Cases",
   "Mobile/Reposição",
 ] as const;
 
@@ -50,6 +52,8 @@ export interface ProductOfferRow {
   original_price: number | null;
   shipping_info: string | null;
   location: string | null;
+  coupon_code: string | null;
+  payment_info: string | null;
   is_active: number;
   recorded_at: string;
   created_at: string;
@@ -75,6 +79,8 @@ export interface CuratedDealStats {
   highest_history_price: number | null;
   avg_history_price: number | null;
   savings_vs_max_pct: number;
+  official_discount_pct: number;
+  has_official_promo: boolean;
   below_target: boolean;
   platform_count: number;
 }
@@ -102,7 +108,7 @@ export interface CuratedDealDTO {
   stats: CuratedDealStats;
 }
 
-export type PriceAlertType = "target_reached" | "price_drop" | "test";
+export type PriceAlertType = "target_reached" | "price_drop" | "official_promo" | "test";
 
 export interface PriceAlertRow {
   id: string;
@@ -128,6 +134,9 @@ export interface ParsedLinkMetadata {
   title: string | null;
   image_url: string | null;
   price: number | null;
+  original_price?: number | null;
+  shipping_info?: string | null;
+  payment_info?: string | null;
   fetched_metadata: boolean;
   note: string;
 }
@@ -141,6 +150,8 @@ export interface CreateOfferInput {
   original_price?: number | null;
   shipping_info?: string;
   location?: string;
+  coupon_code?: string;
+  payment_info?: string;
   recorded_at?: string;
 }
 
@@ -194,6 +205,8 @@ export interface UpdateOfferInput {
   original_price?: number | null;
   shipping_info?: string | null;
   location?: string | null;
+  coupon_code?: string | null;
+  payment_info?: string | null;
   is_active?: boolean;
   recorded_at?: string;
   snapshot_note?: string;

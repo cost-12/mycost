@@ -92,6 +92,14 @@ export async function listCuratedDeals(
         ? Math.round(((maxPrice - bestPrice) / maxPrice) * 100)
         : 0;
 
+    const officialDiscountPct = offers.reduce((bestPct, o) => {
+      if (o.original_price && o.original_price > o.current_price && o.current_price > 0) {
+        const pct = Math.round(((o.original_price - o.current_price) / o.original_price) * 100);
+        return Math.max(bestPct, pct);
+      }
+      return bestPct;
+    }, 0);
+
     const belowTarget =
       bestPrice !== null && p.target_price !== null && bestPrice <= p.target_price;
 
@@ -124,6 +132,8 @@ export async function listCuratedDeals(
         highest_history_price: highestHistory,
         avg_history_price: avgHistory,
         savings_vs_max_pct: savingsVsMaxPct,
+        official_discount_pct: officialDiscountPct,
+        has_official_promo: officialDiscountPct > 0,
         below_target: belowTarget,
         platform_count: uniquePlatforms.size,
       },
@@ -184,8 +194,9 @@ export async function createCuratedProduct(
       env.DB.prepare(
         `INSERT INTO product_offers (
           id, product_id, platform, url, label, condition, current_price,
-          original_price, shipping_info, location, is_active, recorded_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+          original_price, shipping_info, location, coupon_code, payment_info,
+          is_active, recorded_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
       ).bind(
         offerId,
         productId,
@@ -197,6 +208,8 @@ export async function createCuratedProduct(
         rawOffer.original_price ?? null,
         rawOffer.shipping_info?.trim() || null,
         rawOffer.location?.trim() || extractLocationFromUrl(parsedUrl),
+        rawOffer.coupon_code?.trim().toUpperCase() || null,
+        rawOffer.payment_info?.trim() || null,
         recDate,
         nowIso,
         nowIso
@@ -322,8 +335,9 @@ export async function addOfferToProduct(
     env.DB.prepare(
       `INSERT INTO product_offers (
         id, product_id, platform, url, label, condition, current_price,
-        original_price, shipping_info, location, is_active, recorded_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+        original_price, shipping_info, location, coupon_code, payment_info,
+        is_active, recorded_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
     ).bind(
       offerId,
       productId,
@@ -335,6 +349,8 @@ export async function addOfferToProduct(
       input.original_price ?? null,
       input.shipping_info?.trim() || null,
       input.location?.trim() || extractLocationFromUrl(parsedUrl),
+      input.coupon_code?.trim().toUpperCase() || null,
+      input.payment_info?.trim() || null,
       recDate,
       nowIso,
       nowIso
@@ -385,8 +401,8 @@ export async function updateOffer(
     env.DB.prepare(
       `UPDATE product_offers
        SET platform = ?, url = ?, label = ?, condition = ?, current_price = ?,
-           original_price = ?, shipping_info = ?, location = ?, is_active = ?,
-           recorded_at = ?, updated_at = ?
+           original_price = ?, shipping_info = ?, location = ?, coupon_code = ?,
+           payment_info = ?, is_active = ?, recorded_at = ?, updated_at = ?
        WHERE id = ?`
     ).bind(
       nextPlatform,
@@ -397,6 +413,8 @@ export async function updateOffer(
       patch.original_price !== undefined ? patch.original_price : existing.original_price,
       patch.shipping_info !== undefined ? patch.shipping_info : existing.shipping_info,
       patch.location !== undefined ? patch.location : existing.location,
+      patch.coupon_code !== undefined ? (patch.coupon_code?.trim().toUpperCase() || null) : existing.coupon_code,
+      patch.payment_info !== undefined ? (patch.payment_info?.trim() || null) : existing.payment_info,
       patch.is_active !== undefined ? (patch.is_active ? 1 : 0) : existing.is_active,
       nextDate,
       nowIso,
