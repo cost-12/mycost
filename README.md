@@ -30,6 +30,7 @@ O projeto combina:
 | `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces + `CF_VERSION_METADATA`), Cron Trigger 3x/dia (`0 11,17,23 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas (incl. Sentry). |
 | `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
 | `src/sentry.ts` | Inicialização do `@sentry/browser` (`mycost-frontend`) com Tracing distribuído, Session Replay e release automático em build. |
+| `src/bookmarklet-extractor.ts` | Extrator puro (preço PIX, parcelado, modalidade/valor de frete, retirada), codec Base64URL (`?import_deal=`) e gerador do Bookmarklet multi-loja (`buildBookmarkletHref`) para captura em 1 clique no navegador logado. |
 | `src/assets/images/` | Backdrops otimizados em WebP (1376×768) do tema `liquid` (`liquid_blur_ambient_*.webp` ~23 KB e `liquid_blur_hero_*.webp` ~35 KB). |
 | `public/` | `favicon.ico` único e `_headers` (cabeçalhos de segurança HTTP e cache imutável `/assets/*` aplicados diretamente pela borda do Workers Static Assets). |
 | `package.json` / `tsconfig*.json` | Scripts de build, checagem de tipos (`tsconfig.json` + `tsconfig.worker.json`) e comandos Wrangler. |
@@ -187,6 +188,10 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 ---
 
 ## 7. Procedimentos Comuns de Manutenção
+
+### Bookmarklet de 1 Clique (`?import_deal=`) e Planilha Google Sheets
+- **Captura no navegador logado (`🔖 Bookmarklet` no painel Admin):** como Amazon BR, Mercado Livre, KaBuM! e Magalu exibem foto HD, preço no PIX e frete exato apenas para o CEP logado do usuário, o bookmarklet lê o DOM da aba aberta e redireciona para `/?import_deal=<base64url-json>#achados` (zero credenciais no favorito, 100% imune a `connect-src` CSP). O banner de importação permite preencher o formulário de novo produto ou anexar diretamente como `+ Loja` em um item existente.
+- **Exportação e Google Sheets (`Exportar CSV (Sheets)` + `Planilha Sheets ↗`):** o painel Admin exporta todas as ofertas estruturadas (PIX, parcelado, frete pago, total com frete e retirada) em CSV UTF-8 BOM pronto para `Arquivo → Importar` na planilha `MyCost — Curadoria, Preços & Histórico` (abas `Resumo`, `Ofertas` e `Historico` com fórmulas BRL e gráfico comparativo).
 
 ### Higienizar registros legados no Cloudflare D1
 1. No site em produção, abra **Achados → Admin**, informe `ADMIN_SECRET` e clique em **Desbloquear Admin**.

@@ -1902,6 +1902,75 @@ html:not(.motion-on) .btn-primary:hover::before {
   display: none;
 }
 
+.deal-import-banner {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  border-left: 5px solid var(--mint);
+  background-color: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.deal-import-banner[hidden] {
+  display: none;
+}
+
+.deal-import-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.deal-import-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.deal-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bookmarklet-box {
+  padding: 14px;
+  border: 1px dashed var(--ink);
+  background-color: #F7F7F7;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bookmarklet-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  margin: 0;
+}
+
+.bookmarklet-code {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  border: 1px solid rgba(10, 10, 10, 0.25);
+  background: var(--paper);
+  color: var(--ink);
+  resize: vertical;
+  word-break: break-all;
+}
+
 .deal-compare-pills {
   display: flex;
   flex-wrap: wrap;
@@ -3464,6 +3533,31 @@ html[data-theme="liquid"] .deal-compare-bar {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
+html[data-theme="liquid"] .deal-import-banner {
+  border-radius: var(--r-md);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-left: 4px solid #10B981;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(10, 14, 28, 0.90));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  color: var(--lq-fg);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+}
+
+html[data-theme="liquid"] .bookmarklet-box {
+  border-radius: var(--r-md);
+  border-color: rgba(0, 240, 255, 0.35);
+  background: rgba(7, 9, 18, 0.65);
+  color: var(--lq-fg);
+}
+
+html[data-theme="liquid"] .bookmarklet-code {
+  border-radius: var(--r-sm);
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(5, 7, 14, 0.85);
+  color: #A5F3FC;
+}
+
 html[data-theme="liquid"] .deal-compare-pill {
   border-radius: 999px;
   border-color: rgba(0, 240, 255, 0.35);
@@ -3988,7 +4082,11 @@ const I18N = {
       },
       winnerBadge: "Menor preço",
       exportJsonBtn: "Exportar JSON",
+      exportCsvBtn: "Exportar CSV (Sheets)",
+      bookmarkletBtn: "🔖 Bookmarklet",
+      sheetsLinkBtn: "Planilha Sheets ↗",
       exportedOk: (n) => `Snapshot JSON exportado (${n} produtos).`,
+      exportedCsvOk: (n) => `CSV para Google Sheets exportado (${n} ofertas).`,
       autoTrackBadge: "Cron ativo",
       autoTrackLabel: "Monitoramento automático (Cron 3x/dia + alerta Webhook em alta/queda)",
       alertOnBtn: "🔔 Alerta ativo",
@@ -4274,7 +4372,11 @@ const I18N = {
       },
       winnerBadge: "Best price",
       exportJsonBtn: "Export JSON",
+      exportCsvBtn: "Export CSV (Sheets)",
+      bookmarkletBtn: "🔖 Bookmarklet",
+      sheetsLinkBtn: "Google Sheet ↗",
       exportedOk: (n) => `JSON snapshot exported (${n} products).`,
+      exportedCsvOk: (n) => `Google Sheets CSV exported (${n} offers).`,
       autoTrackBadge: "Auto-track",
       autoTrackLabel: "Auto-track (3x/day Cron + Webhook alert on price up/down)",
       alertOnBtn: "🔔 Alert on",
@@ -4937,6 +5039,8 @@ const APP = (() => {
     dealsWebhookEnabled: false,
     dealsAutoTrackCount: 0,
     dealsAdminStatusMsg: "",
+    pendingImportedDeal: null,
+    pendingImportedApplied: false,
     cleanups: []
   };
 
@@ -5725,6 +5829,9 @@ const APP = (() => {
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1;">
                 <input class="text-input t-micro t-mono" id="deal-admin-secret" type="password" placeholder="ADMIN_SECRET do Worker" style="flex:1 1 220px;max-width:320px;">
                 <button type="button" class="btn-primary btn-sm t-micro" id="deal-check-worker-btn"><span>${esc(state.dealsAdminUnlocked ? t.deals.adminRevalidate : t.deals.adminUnlock)}</span></button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-bookmarklet-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.bookmarkletBtn)}</button>
+                <button type="button" class="btn-outline btn-sm t-micro" id="deal-export-csv-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.exportCsvBtn)}</button>
+                <a class="btn-outline btn-sm t-micro" id="deal-sheets-link" href="https://docs.google.com/spreadsheets/d/1TpoabC65iE-9_dqgHgcf4RIIRQQqUuTKRoz1CoApvtY/edit" target="_blank" rel="noopener noreferrer" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.sheetsLinkBtn)}</a>
                 <button type="button" class="btn-outline btn-sm t-micro" id="deal-export-json-btn" ${state.dealsAdminUnlocked ? "" : "hidden"}>${esc(t.deals.exportJsonBtn)}</button>
                 <button type="button" class="btn-outline btn-sm t-micro" id="deal-cron-run-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.cronRunBtn)}</button>
                 <button type="button" class="btn-outline btn-sm t-micro" id="deal-alerts-btn" ${state.dealsAdminUnlocked && state.dealsApiAvailable ? "" : "hidden"}>${esc(t.deals.alertsBtn)}</button>
@@ -5733,6 +5840,12 @@ const APP = (() => {
               </div>
               <span class="t-micro t-muted" id="deal-worker-status" aria-live="polite">${esc(state.dealsAdminStatusMsg)}</span>
             </div>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="col-full">
+            <div class="deal-import-banner" id="deals-import-banner" hidden></div>
           </div>
         </div>
 
@@ -7689,6 +7802,461 @@ const APP = (() => {
     }
   }
 
+  const MYCOST_SHEETS_URL = "https://docs.google.com/spreadsheets/d/1TpoabC65iE-9_dqgHgcf4RIIRQQqUuTKRoz1CoApvtY/edit";
+
+  function decodeImportedDealClient(token) {
+    try {
+      const cleanTok = String(token || "").trim();
+      if (!cleanTok || cleanTok.length > 8192) return null;
+      const padLen = (4 - (cleanTok.length % 4)) % 4;
+      const b64 = cleanTok.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(padLen);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const json = new TextDecoder().decode(bytes);
+      const obj = JSON.parse(json);
+      if (!obj || typeof obj !== "object") return null;
+      const validUrl = safeUrl(obj.url);
+      if (!validUrl) return null;
+      const validImg = obj.image_url ? safeUrl(obj.image_url) : "";
+      const validShipTypes = new Set(["free", "full_prime", "paid", "pickup", "varies"]);
+      return {
+        url: canonicalizeUrlClient(validUrl),
+        title: typeof obj.title === "string" ? obj.title.trim().slice(0, 150) : "",
+        image_url: validImg || null,
+        current_price: Number(obj.current_price) > 0 ? Number(Number(obj.current_price).toFixed(2)) : null,
+        original_price: Number(obj.original_price) > 0 ? Number(Number(obj.original_price).toFixed(2)) : null,
+        pix_price: Number(obj.pix_price) > 0 ? Number(Number(obj.pix_price).toFixed(2)) : null,
+        installment_price: Number(obj.installment_price) > 0 ? Number(Number(obj.installment_price).toFixed(2)) : null,
+        installment_count: Number(obj.installment_count) > 1 ? Math.round(Number(obj.installment_count)) : null,
+        installment_interest_free: typeof obj.installment_interest_free === "boolean" ? obj.installment_interest_free : null,
+        shipping_type: typeof obj.shipping_type === "string" && validShipTypes.has(obj.shipping_type) ? obj.shipping_type : null,
+        shipping_cost: obj.shipping_cost !== null && obj.shipping_cost !== undefined && Number(obj.shipping_cost) >= 0 ? Number(Number(obj.shipping_cost).toFixed(2)) : null,
+        pickup_available: Boolean(obj.pickup_available),
+        shipping_info: typeof obj.shipping_info === "string" ? obj.shipping_info.trim().slice(0, 120) : null
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function buildMyCostBookmarkletHref() {
+    const targetOrigin = (window.location && /^https?:$/i.test(window.location.protocol) && window.location.origin)
+      ? window.location.origin.replace(/\/+$/, "")
+      : "https://mycost.apps-6a2.workers.dev";
+    const script = [
+      `(function(){try{`,
+      `var O=${JSON.stringify(targetOrigin)};`,
+      `var q=function(s,r){return(r||document).querySelector(s)};`,
+      `var qa=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};`,
+      `var tx=function(el){return el?(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim():""};`,
+      `var meta=function(k){var m=q('meta[property="'+k+'"],meta[name="'+k+'"]');return m&&m.content?m.content.trim():""};`,
+      `var pn=function(raw){if(!raw)return null;var c=String(raw).replace(/[^\\d.,]/g,"").trim();if(!c)return null;var n;if(c.indexOf(",")>-1&&c.lastIndexOf(",")>c.lastIndexOf("."))n=c.replace(/\\./g,"").replace(",",".");else if(c.indexOf(",")>-1&&c.indexOf(".")===-1)n=c.replace(",",".");else if(c.indexOf(".")>-1){var p=c.split(".");n=p.length===2&&p[1].length===3?c.replace(".",""):c}else n=c;var v=Number(n);return isFinite(v)&&v>0?Math.round(v*100)/100:null};`,
+      `var ldProd=null;`,
+      `qa('script[type="application/ld+json"]').forEach(function(sc){if(ldProd)return;try{var j=JSON.parse(sc.textContent||"");var arr=Array.isArray(j)?j:(j["@graph"]||[j]);for(var i=0;i<arr.length;i++){var it=arr[i];if(it&&(it["@type"]==="Product"||(Array.isArray(it["@type"])&&it["@type"].indexOf("Product")>-1))){ldProd=it;break}}}catch(e){}});`,
+      `var ldOff=ldProd&&ldProd.offers?(Array.isArray(ldProd.offers)?ldProd.offers[0]:ldProd.offers):null;`,
+      `var h=location.hostname.toLowerCase();`,
+      `var title=tx(q("#productTitle"))||tx(q("h1.ui-pdp-title"))||tx(q('h1[data-testid="heading-product-title"]'))||tx(q("h1"))||(ldProd&&ldProd.name)||meta("og:title")||document.title||"";`,
+      `title=title.replace(/\\s*[|–-]\\s*(Amazon\\.com\\.br|Mercado Livre|KaBuM!?|Magalu|Magazine Luiza|Pichau|Terabyte|Shopee|OLX).*$/i,"").trim().slice(0,140);`,
+      `var img="";`,
+      `var li=q("#landingImage")||q("#imgBlkFront");`,
+      `if(li){img=li.getAttribute("data-old-hires")||"";if(!img){var dyn=li.getAttribute("data-a-dynamic-image");if(dyn){try{var o=JSON.parse(dyn),best="",bw=0;Object.keys(o).forEach(function(u){var w=(o[u]&&o[u][0])||0;if(w>bw){bw=w;best=u}});img=best}catch(e){}}}if(!img)img=li.currentSrc||li.src||""}`,
+      `if(!img){var mlImg=q("img.ui-pdp-gallery__figure__image")||q('img[data-testid="image-selected-thumbnail"]');if(mlImg)img=mlImg.getAttribute("data-zoom")||mlImg.currentSrc||mlImg.src||""}`,
+      `if(!img&&ldProd&&ldProd.image){var im=Array.isArray(ldProd.image)?ldProd.image[0]:ldProd.image;img=typeof im==="string"?im:(im&&im.url)||""}`,
+      `if(!img)img=meta("og:image")||meta("twitter:image")||"";`,
+      `if(img&&img.indexOf("//")===0)img="https:"+img;`,
+      `if(img&&!/^https?:\\/\\//i.test(img))img="";`,
+      `var cur=null,orig=null;`,
+      `if(h.indexOf("amazon.")>-1){`,
+      `cur=pn(tx(q("#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen"))||tx(q("#corePrice_feature_div .a-price .a-offscreen"))||tx(q(".priceToPay .a-offscreen"))||tx(q("#priceblock_ourprice"))||tx(q("#priceblock_dealprice")));`,
+      `orig=pn(tx(q("#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen"))||tx(q(".basisPrice .a-offscreen"))||tx(q("#corePrice_feature_div .a-text-price .a-offscreen")));`,
+      `}else if(h.indexOf("mercadolivre.")>-1||h.indexOf("mercadolibre.")>-1){`,
+      `var pf=q(".ui-pdp-price__second-line .andes-money-amount__fraction"),pc=q(".ui-pdp-price__second-line .andes-money-amount__cents"),pcs=tx(pc);`,
+      `if(pf)cur=pn(tx(pf)+(pcs?","+pcs:""));`,
+      `var ofr=q(".ui-pdp-price__original-value .andes-money-amount__fraction"),oc=q(".ui-pdp-price__original-value .andes-money-amount__cents"),ocs=tx(oc);`,
+      `if(ofr)orig=pn(tx(ofr)+(ocs?","+ocs:""));`,
+      `}else if(h.indexOf("magazineluiza.")>-1||h.indexOf("magalu.")>-1){`,
+      `cur=pn(tx(q('[data-testid="price-value"]')));`,
+      `orig=pn(tx(q('[data-testid="price-original"]')));`,
+      `}else if(h.indexOf("kabum.")>-1){`,
+      `cur=pn(tx(q('h4[class*="finalPrice"]'))||tx(q('[class*="finalPrice"]')));`,
+      `orig=pn(tx(q('[class*="oldPrice"]')));`,
+      `}`,
+      `if(!cur&&ldOff)cur=pn(String(ldOff.price||ldOff.lowPrice||""));`,
+      `if(!cur){var mp=q('[itemprop="price"]');if(mp)cur=pn(mp.getAttribute("content")||tx(mp))}`,
+      `var buyEl=q("#corePriceDisplay_desktop_feature_div,#corePrice_feature_div,#desktop_buybox,#buybox,.ui-pdp-container__col,[data-testid='product-detail'],main")||document.body;`,
+      `var shipEl=q("#mir-layout-DELIVERY_BLOCK,#deliveryBlockMessage,.ui-pdp-media--shipping,.ui-pdp-buybox__shipping,[data-testid='delivery-container'],[data-testid='shipping-item'],[class*='shipping'],[class*='frete']")||buyEl;`,
+      `var bt=(tx(buyEl)+" "+tx(q("#desktop_buybox")||q(".ui-pdp-price")||q('[data-testid="installment"]'))).slice(0,4000);`,
+      `var st=(tx(shipEl)+" "+tx(q("#pickUpPoint_feature_div")||q("[class*='pickup']")||q("[class*='retira']"))+" "+bt.slice(0,1200)).slice(0,2500);`,
+      `var pix=null,m1=bt.match(/R\\$\\s*([\\d.]+(?:,\\d{1,2})?)\\s*(?:[a\\u00e0]\\s+vista\\s+)?(?:no|via|com)\\s+pix/i),m2=bt.match(/(?:no\\s+)?pix(?:\\s+[a\\u00e0]\\s+vista)?\\s*:?\\s*R\\$\\s*([\\d.]+(?:,\\d{1,2})?)/i);`,
+      `if(m1&&m1[1])pix=pn(m1[1]);else if(m2&&m2[1])pix=pn(m2[1]);`,
+      `var ic=null,ip=null,ifree=null,mi=bt.match(/(?:em\\s+)?(?:at[e\\u00e9]\\s+)?(\\d{1,2})\\s*x\\s*(?:de\\s*)?R\\$\\s*([\\d.]+(?:,\\d{1,2})?)([^\\n]{0,30})/i);`,
+      `if(mi){var qty=Number(mi[1]),mo=pn(mi[2]);if(qty>1&&qty<=36&&mo){ic=qty;ip=Math.round(mo*qty*100)/100;var tail=(mi[3]||"").toLowerCase();if(/sem\\s+juros|s\\/\\s*juros/.test(tail))ifree=true;else if(/com\\s+juros|c\\/\\s*juros/.test(tail))ifree=false}}`,
+      `if(!orig){var md=bt.match(/\\bde\\s*:?\\s*R\\$\\s*([\\d.]+(?:,\\d{1,2})?)/i);if(md&&md[1])orig=pn(md[1])}`,
+      `if(!cur)cur=pix||ip;`,
+      `if(orig&&cur&&orig<=cur)orig=null;`,
+      `if(ifree===null&&ip&&cur)ifree=ip<=cur*1.015;`,
+      `var sl=st.toLowerCase();`,
+      `var pickup=/retir(?:ar|e|ada)|ag[e\\u00ea]ncia\\s+mercado\\s+livre|ponto\\s+de\\s+coleta|retira\\s+na\\s+loja|amazon\\s+hub|locker/i.test(sl);`,
+      `var full=/\\bfull\\b|amazon\\s+prime|\\bprime\\b.*gr[a\\u00e1]tis|enviado\\s+pelo\\s+full/i.test(sl);`,
+      `var free=/frete\\s+gr[a\\u00e1]tis|entrega\\s+gr[a\\u00e1]tis|chegar[a\\u00e1]\\s+gr[a\\u00e1]tis|envio\\s+gr[a\\u00e1]tis/i.test(sl);`,
+      `var cfree=/gr[a\\u00e1]tis\\s+(?:acima\\s+de|em\\s+pedidos|com\\s+(?:amazon\\s+)?prime|no\\s+prime|assinando)/i.test(sl);`,
+      `var scost=null,ms=st.match(/(?:frete|entrega|envio)[^\\nR$]{0,28}R\\$\\s*([\\d.]+(?:,\\d{1,2})?)/i);`,
+      `if(ms&&ms[1])scost=pn(ms[1]);`,
+      `var stype=null;`,
+      `if(scost&&scost>0&&(!free||cfree))stype="paid";else if(full&&(free||scost===null))stype="full_prime";else if(free)stype="free";else if(scost&&scost>0)stype="paid";else if(pickup)stype="pickup";`,
+      `var pay={url:location.href,title:title,image_url:img||null,current_price:cur,original_price:orig,pix_price:pix,installment_price:ip,installment_count:ic,installment_interest_free:ifree,shipping_type:stype,shipping_cost:stype==="paid"?scost:null,pickup_available:pickup};`,
+      `var bytes=new TextEncoder().encode(JSON.stringify(pay)),bin="";`,
+      `for(var k=0;k<bytes.length;k++)bin+=String.fromCharCode(bytes[k]);`,
+      `var tok=btoa(bin).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");`,
+      `var dest=O+"/?import_deal="+tok+"#achados";`,
+      `if(!window.open(dest,"_blank"))location.href=dest;`,
+      `}catch(e){alert("MyCost Bookmarklet: "+(e&&e.message?e.message:e))}})();`
+    ].join("");
+    return "javascript:" + encodeURIComponent(script);
+  }
+
+  function captureImportedDealFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("import_deal");
+      if (!token) return;
+      const decoded = decodeImportedDealClient(token);
+      if (decoded) {
+        state.pendingImportedDeal = decoded;
+        state.pendingImportedApplied = false;
+      }
+      params.delete("import_deal");
+      const nextSearch = params.toString();
+      const cleanHref = `${window.location.pathname}${nextSearch ? "?" + nextSearch : ""}#achados`;
+      window.history.replaceState({}, "", cleanHref);
+      window.setTimeout(() => {
+        const sec = document.getElementById("achados");
+        if (sec) sec.scrollIntoView({ behavior: state.motionOn ? "smooth" : "auto", block: "start" });
+      }, 140);
+    } catch {}
+  }
+
+  function csvEscape(val) {
+    if (val === null || val === undefined) return "";
+    const str = String(val);
+    if (/[",\r\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+    return str;
+  }
+
+  function exportDealsAsCsv(dealsList) {
+    const t = dict().deals;
+    const items = Array.isArray(dealsList) ? dealsList : state.deals;
+    const shipLabels = {
+      free: "Frete grátis",
+      full_prime: "Full / Prime",
+      paid: "Frete pago",
+      pickup: "Retira loja/agência",
+      varies: "A calcular (CEP)"
+    };
+    const headers = [
+      "Categoria", "Produto", "Condição Produto", "Status", "Plataforma", "Condição Oferta",
+      "Preço Atual", "PIX", "Total Parcelado", "Parcelas", "Sem Juros", "Preço Tabela",
+      "Modalidade Frete", "Valor Frete", "Total c/ Frete", "Retira Loja/Agência",
+      "Obs Envio", "Cupom", "Preço-Alvo", "Atualizado", "Link"
+    ];
+    const rows = [headers.map(csvEscape).join(",")];
+    let offerCount = 0;
+    items.forEach(d => {
+      const offers = Array.isArray(d.offers) ? d.offers : [];
+      offers.forEach(o => {
+        offerCount++;
+        const priceNum = Number(o.price) || 0;
+        const shipCostNum = o.shippingCost !== null && o.shippingCost !== undefined && Number(o.shippingCost) > 0 ? Number(o.shippingCost) : "";
+        const totalWithShip = shipCostNum !== "" ? Number((priceNum + shipCostNum).toFixed(2)) : priceNum;
+        rows.push([
+          d.category,
+          d.name,
+          t.conditions[d.conditionScope] || d.conditionScope || "",
+          t.statuses[d.status] || d.status || "",
+          o.platform || "",
+          t.conditions[o.condition] || o.condition || "",
+          priceNum || "",
+          o.pixPrice || "",
+          o.installmentPrice || "",
+          o.installmentCount || "",
+          o.installmentInterestFree === true ? "Sim" : (o.installmentInterestFree === false ? "Não" : ""),
+          o.originalPrice || "",
+          shipLabels[o.shippingType] || "",
+          shipCostNum,
+          totalWithShip || "",
+          o.pickupAvailable ? "Sim" : "Não",
+          o.shippingInfo || "",
+          o.couponCode || "",
+          d.targetPrice || "",
+          o.recordedAt || "",
+          o.url || ""
+        ].map(csvEscape).join(","));
+      });
+    });
+
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + rows.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = `mycost-ofertas-${isoDateOffset(0)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    state.dealsAdminStatusMsg = t.exportedCsvOk(offerCount);
+    syncDealsAdminChrome();
+  }
+
+  function openBookmarkletSetupDialog() {
+    const href = buildMyCostBookmarkletHref();
+    openDetailDialog({
+      kicker: "Captura em 1 clique no navegador logado · Zero credenciais",
+      title: "Bookmarklet MyCost (Foto HD + PIX + Frete real)",
+      bodyHtml: `
+        <p class="t-small">
+          Como Amazon BR, Mercado Livre, KaBuM! e Magalu exibem foto HD, preço no PIX e frete exato apenas para o seu CEP logado, este favorito lê a página aberta no seu navegador e envia os campos prontos para o MyCost via URL (sem expor <code>ADMIN_SECRET</code> e imune a bloqueios CSP).
+        </p>
+
+        <div class="bookmarklet-box">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <a class="btn-primary btn-sm t-micro" id="bookmarklet-drag-anchor" href="#achados" draggable="true"><span>+ Capturar no MyCost</span></a>
+            <button type="button" class="btn-outline btn-sm t-micro" id="bookmarklet-copy-btn">Copiar código javascript:...</button>
+            <span class="t-micro t-muted" id="bookmarklet-copy-status" aria-live="polite">Arraste o botão para a barra de favoritos</span>
+          </div>
+
+          <ol class="bookmarklet-steps t-micro">
+            <li><strong>Instale 1 vez:</strong> arraste <strong>+ Capturar no MyCost</strong> para sua barra de favoritos (no Opera/Safari, clique em <em>Copiar código</em> e cole no campo URL de um novo favorito).</li>
+            <li><strong>Abra o anúncio logado:</strong> acesse Amazon BR, Mercado Livre, KaBuM!, Magalu, Pichau, Terabyte, Shopee ou OLX já com seu CEP configurado.</li>
+            <li><strong>Clique no favorito:</strong> o MyCost abre preenchido com foto HD, PIX, parcelado, valor do frete e retirada em loja/agência para salvar como novo produto ou <strong>+ Loja</strong>.</li>
+          </ol>
+
+          <details>
+            <summary class="t-micro fw-600" style="cursor:pointer;">Ver código javascript: completo (${href.length} chars)</summary>
+            <textarea class="bookmarklet-code" id="bookmarklet-code-box" readonly style="margin-top:8px;"></textarea>
+          </details>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="deal-chip deal-chip-new">Amazon BR</span>
+          <span class="deal-chip deal-chip-new">Mercado Livre</span>
+          <span class="deal-chip deal-chip-new">KaBuM!</span>
+          <span class="deal-chip deal-chip-new">Magalu</span>
+          <span class="deal-chip deal-chip-new">Pichau / Terabyte</span>
+          <span class="deal-chip deal-chip-used">Shopee / OLX</span>
+        </div>
+      `,
+      footHtml: `
+        <span class="t-micro t-muted">Segurança: nenhuma chave ADMIN_SECRET é salva no favorito.</span>
+        <a class="btn-outline btn-sm t-micro" href="${esc(MYCOST_SHEETS_URL)}" target="_blank" rel="noopener noreferrer">Abrir Planilha Sheets ↗</a>
+      `
+    });
+
+    const dragAnchor = document.getElementById("bookmarklet-drag-anchor");
+    const copyBtn = document.getElementById("bookmarklet-copy-btn");
+    const copyStatus = document.getElementById("bookmarklet-copy-status");
+    const codeBox = document.getElementById("bookmarklet-code-box");
+
+    if (dragAnchor) {
+      dragAnchor.setAttribute("href", href);
+      dragAnchor.addEventListener("click", e => {
+        e.preventDefault();
+        if (copyStatus) copyStatus.textContent = "Arraste este botão para a barra de favoritos — não clique nele aqui dentro.";
+      });
+    }
+    if (codeBox) codeBox.value = href;
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(href);
+          } else if (codeBox) {
+            codeBox.select();
+            document.execCommand("copy");
+          }
+          if (copyStatus) copyStatus.textContent = "Código copiado ✓ Crie um favorito no navegador e cole no campo URL.";
+        } catch {
+          if (copyStatus) copyStatus.textContent = "Selecione e copie manualmente o código na caixa abaixo.";
+        }
+      });
+    }
+  }
+
+  function findBestMatchingDealId(imp) {
+    if (!imp || !imp.title || !Array.isArray(state.deals) || state.deals.length === 0) return "";
+    const stop = new Set(["para", "com", "sem", "preto", "branco", "azul", "verde", "novo", "usado", "original", "oficial", "loja", "frete"]);
+    const tokens = normText(imp.title).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !stop.has(w));
+    if (tokens.length === 0) return "";
+    let bestId = "";
+    let bestScore = 0;
+    state.deals.forEach(d => {
+      const hay = normText(d.name);
+      let score = 0;
+      tokens.forEach(tk => { if (hay.includes(tk)) score += tk.length >= 5 ? 2 : 1; });
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = d.id;
+      }
+    });
+    return bestScore >= 3 ? bestId : "";
+  }
+
+  function applyImportedDealToNewForm(imp) {
+    if (!imp || !state.dealsAdminUnlocked) return;
+    state.dealsFormOpen = true;
+    syncDealsAdminChrome();
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val === null || val === undefined ? "" : String(val);
+    };
+    const info = detectPlatformClient(imp.url);
+    setVal("deal-link-url", info.cleanUrl || imp.url);
+    setVal("deal-link-platform", info.platform || "");
+    setVal("deal-link-cond", info.condition || "new");
+    setVal("deal-link-price", imp.current_price || imp.pix_price || imp.installment_price || "");
+    setVal("deal-link-pix-price", imp.pix_price || "");
+    setVal("deal-link-inst-price", imp.installment_price || "");
+    setVal("deal-link-inst-count", imp.installment_count || "");
+    const instFreeEl = document.getElementById("deal-link-inst-free");
+    if (instFreeEl) instFreeEl.checked = imp.installment_interest_free !== false;
+    setVal("deal-link-orig-price", imp.original_price || "");
+    setVal("deal-link-ship-type", imp.shipping_type || "");
+    setVal("deal-link-ship-cost", imp.shipping_cost !== null && imp.shipping_cost !== undefined ? imp.shipping_cost : "");
+    const pickupEl = document.getElementById("deal-link-pickup");
+    if (pickupEl) pickupEl.checked = Boolean(imp.pickup_available);
+    setVal("deal-link-shipping", imp.shipping_info || "");
+    setVal("deal-name", imp.title || info.slugTitle || "");
+    setVal("deal-image", imp.image_url || "");
+
+    const preview = document.getElementById("deal-image-preview");
+    if (preview) {
+      const resolved = resolveThumbImage(imp.image_url || "");
+      if (resolved.src) {
+        preview.src = resolved.src;
+        preview.dataset.directSrc = resolved.direct;
+        preview.hidden = false;
+      } else {
+        preview.removeAttribute("src");
+        preview.hidden = true;
+      }
+    }
+
+    const hintEl = document.getElementById("deal-link-hint");
+    if (hintEl) {
+      hintEl.textContent = "Capturado via Bookmarklet (navegador logado) — revise os campos e clique em Gerar card comparativo.";
+    }
+    const formEl = document.getElementById("deals-form");
+    if (formEl) {
+      formEl.scrollIntoView({ behavior: state.motionOn ? "smooth" : "auto", block: "nearest" });
+    }
+  }
+
+  function renderPendingImportBanner() {
+    const banner = document.getElementById("deals-import-banner");
+    if (!banner) return;
+    const imp = state.pendingImportedDeal;
+    if (!imp) {
+      banner.hidden = true;
+      banner.innerHTML = "";
+      return;
+    }
+
+    const info = detectPlatformClient(imp.url);
+    const thumb = resolveThumbImage(imp.image_url || "");
+    const shipSummary = imp.shipping_type === "paid" && imp.shipping_cost
+      ? `Frete +${formatBrl(imp.shipping_cost)}`
+      : imp.shipping_type === "full_prime"
+      ? "Frete grátis · Full/Prime"
+      : imp.shipping_type === "free"
+      ? "Frete grátis"
+      : imp.shipping_type === "pickup"
+      ? "Retirar em loja/agência"
+      : "";
+    const metaBadges = [
+      info.platform ? `<span class="deal-chip deal-chip-new">${esc(info.platform)}</span>` : "",
+      imp.current_price ? `<span class="deal-chip deal-chip-save t-mono">Atual ${esc(formatBrl(imp.current_price))}</span>` : "",
+      imp.pix_price ? `<span class="deal-chip t-mono">PIX ${esc(formatBrl(imp.pix_price))}</span>` : "",
+      imp.installment_count && imp.installment_price ? `<span class="deal-chip t-mono">${imp.installment_count}x (${esc(formatBrl(imp.installment_price))})</span>` : "",
+      shipSummary ? `<span class="deal-chip">${esc(shipSummary)}</span>` : "",
+      imp.pickup_available && imp.shipping_type !== "pickup" ? `<span class="deal-chip">Retira loja/agência</span>` : ""
+    ].filter(Boolean).join("");
+
+    const sortedDeals = [...state.deals].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    const suggestedId = findBestMatchingDealId(imp);
+
+    banner.hidden = false;
+    banner.innerHTML = `
+      <div class="deal-import-top">
+        <div class="deal-import-meta">
+          ${thumb.src ? `<img class="deal-thumb" src="${esc(thumb.src)}" data-direct-src="${esc(thumb.direct)}" alt="Prévia capturada" referrerpolicy="no-referrer" style="width:52px;height:52px;flex-shrink:0;">` : ""}
+          <div style="min-width:0;flex:1;">
+            <p class="t-micro fw-600">🔖 Oferta capturada via Bookmarklet</p>
+            <p class="t-small fw-600" style="margin-top:2px;">${esc(imp.title || info.slugTitle || imp.url)}</p>
+            <div class="deal-badge-row" style="margin-top:6px;">${metaBadges}</div>
+          </div>
+        </div>
+        <button type="button" class="btn-text t-micro" id="import-banner-dismiss" style="min-height:28px;">Descartar ×</button>
+      </div>
+
+      ${state.dealsAdminUnlocked ? `
+        <div class="deal-import-actions">
+          <button type="button" class="btn-primary btn-sm t-micro" id="import-apply-new-btn"><span>Preencher novo produto</span></button>
+          ${sortedDeals.length > 0 ? `
+            <select class="select-input t-micro" id="import-target-deal-select" aria-label="Anexar oferta a produto existente" style="max-width:300px;height:36px;">
+              <option value="">Ou escolha um produto existente...</option>
+              ${sortedDeals.map(d => `<option value="${esc(d.id)}" ${d.id === suggestedId ? "selected" : ""}>${esc(d.name)}</option>`).join("")}
+            </select>
+            <button type="button" class="btn-outline btn-sm t-micro" id="import-apply-existing-btn">Anexar como + Loja</button>
+          ` : ""}
+        </div>
+      ` : `
+        <div class="deal-import-actions">
+          <span class="t-micro t-muted">Desbloqueie o modo Admin com <code>ADMIN_SECRET</code> para preencher o formulário automaticamente.</span>
+          <button type="button" class="btn-primary btn-sm t-micro" id="import-unlock-admin-btn"><span>Desbloquear Admin</span></button>
+        </div>
+      `}
+    `;
+
+    const dismissBtn = document.getElementById("import-banner-dismiss");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        state.pendingImportedDeal = null;
+        state.pendingImportedApplied = false;
+        renderPendingImportBanner();
+      });
+    }
+
+    const unlockBtn = document.getElementById("import-unlock-admin-btn");
+    if (unlockBtn) {
+      unlockBtn.addEventListener("click", () => {
+        state.dealsAdminPanelOpen = true;
+        syncDealsAdminChrome();
+        const secretInp = document.getElementById("deal-admin-secret");
+        if (secretInp) secretInp.focus();
+      });
+    }
+
+    const applyNewBtn = document.getElementById("import-apply-new-btn");
+    if (applyNewBtn) {
+      applyNewBtn.addEventListener("click", () => applyImportedDealToNewForm(imp));
+    }
+
+    const applyExistingBtn = document.getElementById("import-apply-existing-btn");
+    const targetSel = document.getElementById("import-target-deal-select");
+    if (applyExistingBtn && targetSel) {
+      applyExistingBtn.addEventListener("click", () => {
+        const targetId = targetSel.value;
+        if (!targetId) {
+          targetSel.focus();
+          return;
+        }
+        openDealComparisonDialog(targetId, true, imp);
+      });
+    }
+  }
+
   function exportDealsAsJson(dealsList, filenameSuffix) {
     const t = dict().deals;
     const items = Array.isArray(dealsList) ? dealsList : state.deals;
@@ -8031,6 +8599,9 @@ const APP = (() => {
     const t = dict().deals;
     const adminBtn = document.getElementById("deals-admin-toggle-btn");
     const adminBar = document.getElementById("deals-admin-bar");
+    const bookmarkletBtn = document.getElementById("deal-bookmarklet-btn");
+    const exportCsvBtn = document.getElementById("deal-export-csv-btn");
+    const sheetsLink = document.getElementById("deal-sheets-link");
     const exportBtn = document.getElementById("deal-export-json-btn");
     const cronBtn = document.getElementById("deal-cron-run-btn");
     const alertsBtn = document.getElementById("deal-alerts-btn");
@@ -8044,6 +8615,9 @@ const APP = (() => {
 
     if (adminBtn) adminBtn.textContent = state.dealsAdminUnlocked ? t.adminActive : t.adminToggle;
     if (adminBar) adminBar.hidden = !state.dealsAdminPanelOpen;
+    if (bookmarkletBtn) bookmarkletBtn.hidden = !state.dealsAdminUnlocked;
+    if (exportCsvBtn) exportCsvBtn.hidden = !state.dealsAdminUnlocked;
+    if (sheetsLink) sheetsLink.hidden = !state.dealsAdminUnlocked;
     if (exportBtn) exportBtn.hidden = !state.dealsAdminUnlocked;
     if (cronBtn) cronBtn.hidden = !(state.dealsAdminUnlocked && state.dealsApiAvailable);
     if (alertsBtn) alertsBtn.hidden = !(state.dealsAdminUnlocked && state.dealsApiAvailable);
@@ -8057,6 +8631,7 @@ const APP = (() => {
     if (form) form.hidden = !(state.dealsAdminUnlocked && state.dealsFormOpen);
     if (statusEl) statusEl.textContent = state.dealsAdminStatusMsg;
     if (checkBtn) checkBtn.innerHTML = `<span>${esc(state.dealsAdminUnlocked ? t.adminRevalidate : t.adminUnlock)}</span>`;
+    renderPendingImportBanner();
   }
 
   function renderDraftOffersList() {
@@ -8159,6 +8734,8 @@ const APP = (() => {
 
     const adminToggleBtn = document.getElementById("deals-admin-toggle-btn");
     const adminSecretInput = document.getElementById("deal-admin-secret");
+    const bookmarkletBtn = document.getElementById("deal-bookmarklet-btn");
+    const exportCsvBtn = document.getElementById("deal-export-csv-btn");
     const exportJsonBtn = document.getElementById("deal-export-json-btn");
     const cronRunBtn = document.getElementById("deal-cron-run-btn");
     const alertsBtn = document.getElementById("deal-alerts-btn");
@@ -8179,6 +8756,14 @@ const APP = (() => {
           adminSecretInput.focus();
         }
       });
+    }
+
+    if (bookmarkletBtn) {
+      bookmarkletBtn.addEventListener("click", () => openBookmarkletSetupDialog());
+    }
+
+    if (exportCsvBtn) {
+      exportCsvBtn.addEventListener("click", () => exportDealsAsCsv(state.deals));
     }
 
     if (exportJsonBtn) {
@@ -8353,6 +8938,10 @@ const APP = (() => {
             state.dealsAdminStatusMsg = "Modo Admin local ativo (sem Worker / salvo em localStorage).";
             syncDealsAdminChrome();
             renderDeals();
+            if (state.pendingImportedDeal && !state.pendingImportedApplied) {
+              state.pendingImportedApplied = true;
+              applyImportedDealToNewForm(state.pendingImportedDeal);
+            }
             return;
           }
           state.dealsAdminStatusMsg = "Informe o ADMIN_SECRET do Cloudflare Worker.";
@@ -8380,6 +8969,10 @@ const APP = (() => {
           ];
           state.dealsAdminStatusMsg = capsParts.join(" · ");
           await reloadDealsFromWorker(true);
+          if (state.pendingImportedDeal && !state.pendingImportedApplied) {
+            state.pendingImportedApplied = true;
+            applyImportedDealToNewForm(state.pendingImportedDeal);
+          }
         } catch (err) {
           state.dealsAdminUnlocked = false;
           state.dealsAdminStatusMsg = `Falha ao validar Worker: ${err.message}`;
@@ -8672,6 +9265,8 @@ const APP = (() => {
       }
 
       state.dealsDraftOffers = [];
+      state.pendingImportedDeal = null;
+      state.pendingImportedApplied = false;
       form.reset();
       updateDealImagePreview("");
       document.getElementById("deal-link-date").value = isoDateOffset(0);
@@ -8700,7 +9295,7 @@ const APP = (() => {
     renderDeals();
   }
 
-  function openDealComparisonDialog(dealId, focusOfferInput) {
+  function openDealComparisonDialog(dealId, focusOfferInput, prefillOffer) {
     const deal = state.deals.find(item => item.id === dealId);
     if (!deal) return;
     const t = dict().deals;
@@ -8909,6 +9504,31 @@ const APP = (() => {
       window.setTimeout(() => mOfferUrl.focus(), 50);
     }
 
+    if (prefillOffer && mOfferUrl) {
+      const pInfo = detectPlatformClient(prefillOffer.url);
+      const setM = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v === null || v === undefined ? "" : String(v);
+      };
+      setM("m-offer-url", pInfo.cleanUrl || prefillOffer.url);
+      setM("m-offer-plat", pInfo.platform || "");
+      setM("m-offer-cond", pInfo.condition || "new");
+      setM("m-offer-price", prefillOffer.current_price || prefillOffer.pix_price || prefillOffer.installment_price || "");
+      setM("m-offer-pix-price", prefillOffer.pix_price || "");
+      setM("m-offer-inst-price", prefillOffer.installment_price || "");
+      setM("m-offer-inst-count", prefillOffer.installment_count || "");
+      const mInstFree = document.getElementById("m-offer-inst-free");
+      if (mInstFree) mInstFree.checked = prefillOffer.installment_interest_free !== false;
+      setM("m-offer-orig-price", prefillOffer.original_price || "");
+      setM("m-offer-ship-type", prefillOffer.shipping_type || "");
+      setM("m-offer-ship-cost", prefillOffer.shipping_cost !== null && prefillOffer.shipping_cost !== undefined ? prefillOffer.shipping_cost : "");
+      const mPickup = document.getElementById("m-offer-pickup");
+      if (mPickup) mPickup.checked = Boolean(prefillOffer.pickup_available);
+      setM("m-offer-shipping", prefillOffer.shipping_info || "");
+      if (modalMsg) modalMsg.textContent = "Oferta pré-preenchida via Bookmarklet — confira os dados e clique em Adicionar oferta.";
+      window.setTimeout(() => mOfferUrl.dispatchEvent(new Event("input")), 10);
+    }
+
     const mOfferWarn = document.getElementById("m-offer-mismatch-warn");
     if (mOfferUrl) {
       mOfferUrl.addEventListener("input", () => {
@@ -9101,6 +9721,11 @@ const APP = (() => {
               })
             });
             await reloadDealsFromWorker(true);
+            if (prefillOffer) {
+              state.pendingImportedDeal = null;
+              state.pendingImportedApplied = false;
+              renderPendingImportBanner();
+            }
             openDealComparisonDialog(dealId);
             const msgAfter = document.getElementById("modal-sync-msg");
             if (msgAfter && offerRes?.alert?.triggered) {
@@ -9113,22 +9738,37 @@ const APP = (() => {
           }
         }
 
-        deal.offers.push({
+        const localOffer = {
           id: "o-" + Date.now(),
           platform,
           url: cleanUrl,
           condition,
           price,
           originalPrice,
+          pixPrice,
+          installmentPrice,
+          installmentCount,
+          installmentInterestFree: installmentCount ? instFree : null,
+          shippingType,
+          shippingCost: shippingType === "paid" ? shippingCost : null,
+          pickupAvailable,
           shippingInfo,
           paymentInfo,
           couponCode,
-          label: [label, shippingInfo, paymentInfo].filter(Boolean).join(" · "),
+          rawLabel: label,
+          label: "",
           recordedAt: today
-        });
+        };
+        localOffer.label = formatOfferMetaLines(localOffer);
+        deal.offers.push(localOffer);
         deal.history.push({ id: "h-" + Date.now(), date: today, platform, condition, price, note: label || `Nova oferta (${platform})` });
         const condSet = new Set(deal.offers.map(o => o.condition));
         deal.conditionScope = condSet.size > 1 ? "both" : (deal.offers[0].condition === "new" ? "new" : "used");
+        if (prefillOffer) {
+          state.pendingImportedDeal = null;
+          state.pendingImportedApplied = false;
+          renderPendingImportBanner();
+        }
         storageSet(KEYS.deals, state.deals);
         renderDeals();
         openDealComparisonDialog(dealId);
@@ -9529,6 +10169,10 @@ const APP = (() => {
             `Cron: ${state.dealsAutoTrackCount} item(ns)`
           ].join(" · ");
           await reloadDealsFromWorker(true);
+          if (state.pendingImportedDeal && !state.pendingImportedApplied) {
+            state.pendingImportedApplied = true;
+            applyImportedDealToNewForm(state.pendingImportedDeal);
+          }
         }
       } catch {}
     }
@@ -9537,6 +10181,7 @@ const APP = (() => {
   function init() {
     document.documentElement.dataset.theme = state.theme;
     document.documentElement.classList.toggle("motion-on", state.motionOn);
+    captureImportedDealFromUrl();
     bindGlobalChromeEvents();
     initTrail();
     renderAll();

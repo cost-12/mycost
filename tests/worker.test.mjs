@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import {
+  buildBookmarkletHref,
+  decodeImportedDealBase64Url,
+  encodeImportedDealBase64Url,
+  extractStructuredSignalsFromText,
+  parseBrlNumber,
+} from "../src/bookmarklet-extractor.ts";
 import { evaluatePriceAlertCandidate } from "../worker/alerts.ts";
 import {
   extractStructuredPayment,
@@ -211,6 +218,113 @@ test("pickImage reads Amazon highResolutionImages and structured payment/shippin
   assert.equal(pay.installment_count, 10);
   assert.equal(pay.installment_price, 2029.9);
   assert.equal(pay.installment_interest_free, true);
+});
+
+test("bookmarklet extractor parses BRL prices, PIX, installments, conditional Prime shipping, and Base64URL round-trip", () => {
+  assert.equal(parseBrlNumber("R$ 1.829,00"), 1829);
+  assert.equal(parseBrlNumber("73,85"), 73.85);
+  assert.equal(parseBrlNumber(""), null);
+
+  // Amazon BR iCLAMPER scenario: paid shipping R$ 18,90 alongside conditional "Frete GRÁTIS com Amazon Prime" + pickup
+  const amz = extractStructuredSignalsFromText({
+    url: "https://www.amazon.com.br/dp/B0D8V3QLDD",
+    title: "Filtro de Linha iCLAMPER Energia 5 Tomadas",
+    imageUrl: "https://m.media-amazon.com/images/I/51SvdybktoL._AC_SL1080_.jpg",
+    buyboxText: "De: R$ 89,90 Por R$ 73,85 em até 2x de R$ 36,93 sem juros",
+    shippingText: "Entrega R$ 18,90 quinta-feira. Frete GRÁTIS com Amazon Prime. Retirar em um ponto de coleta disponível.",
+    currentPriceHint: 73.85,
+  });
+  assert.equal(amz.current_price, 73.85);
+  assert.equal(amz.original_price, 89.9);
+  assert.equal(amz.installment_count, 2);
+  assert.equal(amz.installment_interest_free, true);
+  assert.equal(amz.shipping_type, "paid");
+  assert.equal(amz.shipping_cost, 18.9);
+  assert.equal(amz.pickup_available, true);
+
+  // KaBuM! scenario: PIX vs 10x sem juros
+  const kabum = extractStructuredSignalsFromText({
+    url: "https://www.kabum.com.br/produto/12345",
+    title: "Monitor LG UltraGear 24\" 180Hz",
+    buyboxText: "R$ 699,90 À vista no PIX ou R$ 777,66 em até 10x de R$ 77,77 sem juros",
+    shippingText: "Frete grátis · Retira na loja",
+    currentPriceHint: 699.9,
+  });
+  assert.equal(kabum.pix_price, 699.9);
+  assert.equal(kabum.installment_count, 10);
+  assert.equal(kabum.installment_price, 777.7);
+  assert.equal(kabum.installment_interest_free, true);
+  assert.equal(kabum.shipping_type, "free");
+  assert.equal(kabum.pickup_available, true);
+
+  // UTF-8 Base64URL round-trip + invalid URL rejection
+  const token = encodeImportedDealBase64Url(amz);
+  const decoded = decodeImportedDealBase64Url(token);
+  assert.deepEqual(decoded, amz);
+  assert.equal(decodeImportedDealBase64Url(encodeImportedDealBase64Url({ url: "javascript:alert(1)", title: "x" })), null);
+});
+
+test("buildBookmarkletHref emits valid spec-encoded JS that extracts an Amazon BR page into ?import_deal=", () => {
+  const href = buildBookmarkletHref("https://mycost.apps-6a2.workers.dev");
+  assert.ok(href.startsWith("javascript:"), "Expected javascript: scheme");
+  assert.ok(!href.includes("#"), "Raw # must be percent-encoded to avoid fragment truncation");
+  assert.ok(!/ADMIN_SECRET/i.test(href), "Bookmarklet must never contain ADMIN_SECRET");
+
+  const source = decodeURIComponent(href.slice("javascript:".length));
+  new vm.Script(source, { filename: "bookmarklet.js" });
+
+  // Simulate an Amazon BR DOM and verify end-to-end extraction + Base64URL decoding
+  const fakeElements = {
+    "#productTitle": { innerText: "iCLAMPER Energia 5 Tomadas Preto" },
+    "#landingImage": {
+      getAttribute: (k) => (k === "data-old-hires" ? "https://m.media-amazon.com/images/I/51SvdybktoL._AC_SL1080_.jpg" : ""),
+    },
+    "#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen": { innerText: "R$ 73,85" },
+    "#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen": { innerText: "R$ 89,90" },
+    "#corePriceDisplay_desktop_feature_div,#corePrice_feature_div,#desktop_buybox,#buybox,.ui-pdp-container__col,[data-testid='product-detail'],main": {
+      innerText: "R$ 73,85 à vista no PIX ou em até 2x de R$ 36,93 sem juros",
+    },
+    "#mir-layout-DELIVERY_BLOCK,#deliveryBlockMessage,.ui-pdp-media--shipping,.ui-pdp-buybox__shipping,[data-testid='delivery-container'],[data-testid='shipping-item'],[class*='shipping'],[class*='frete']": {
+      innerText: "Entrega R$ 18,90 quinta-feira. Frete GRÁTIS com Amazon Prime. Retirar em um ponto de coleta Amazon Hub.",
+    },
+  };
+  let openedUrl = "";
+  const sandbox = {
+    location: { href: "https://www.amazon.com.br/dp/B0D8V3QLDD", hostname: "www.amazon.com.br" },
+    document: {
+      title: "iCLAMPER | Amazon.com.br",
+      body: { innerText: "" },
+      querySelector: (sel) => fakeElements[sel] || null,
+      querySelectorAll: () => [],
+    },
+    window: {
+      open: (u) => {
+        openedUrl = u;
+        return {};
+      },
+    },
+    alert: (msg) => {
+      throw new Error(`Unexpected bookmarklet alert: ${msg}`);
+    },
+    TextEncoder,
+    btoa,
+  };
+  vm.runInNewContext(source, sandbox);
+
+  assert.ok(openedUrl.startsWith("https://mycost.apps-6a2.workers.dev/?import_deal="));
+  assert.ok(openedUrl.endsWith("#achados"));
+  const parsedUrl = new URL(openedUrl);
+  const payload = decodeImportedDealBase64Url(parsedUrl.searchParams.get("import_deal") || "");
+  assert.ok(payload);
+  assert.equal(payload.title, "iCLAMPER Energia 5 Tomadas Preto");
+  assert.equal(payload.image_url, "https://m.media-amazon.com/images/I/51SvdybktoL._AC_SL1080_.jpg");
+  assert.equal(payload.current_price, 73.85);
+  assert.equal(payload.original_price, 89.9);
+  assert.equal(payload.pix_price, 73.85);
+  assert.equal(payload.installment_count, 2);
+  assert.equal(payload.shipping_type, "paid");
+  assert.equal(payload.shipping_cost, 18.9);
+  assert.equal(payload.pickup_available, true);
 });
 
 test("inline scripts in index.html parse cleanly with Node vm", () => {
