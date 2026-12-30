@@ -703,6 +703,25 @@ html:not(.motion-on) .btn-primary:hover::before {
   gap: var(--s2);
 }
 
+@media (max-width: 720px) {
+  #deals-cat-filters {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #deals-cat-filters::-webkit-scrollbar {
+    display: none;
+  }
+  #deals-cat-filters .filter-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
 /* Mobile menu overlay */
 .menu-overlay {
   position: fixed;
@@ -8604,6 +8623,7 @@ const APP = (() => {
           <input class="text-input t-micro t-mono" id="m-offer-coupon" type="text" placeholder="Cupom (opcional)">
           <input class="text-input t-micro" id="m-offer-label" type="text" placeholder="Obs. adicional">
         </div>
+        <p class="t-micro" id="m-offer-mismatch-warn" hidden style="color:var(--coral);font-weight:600;margin:0;"></p>
         <div style="display:flex;justify-content:flex-end;">
           <button type="submit" class="btn-outline btn-sm t-micro">${esc(t.addOfferSubmit)}</button>
         </div>
@@ -8681,12 +8701,29 @@ const APP = (() => {
       window.setTimeout(() => mOfferUrl.focus(), 50);
     }
 
+    const mOfferWarn = document.getElementById("m-offer-mismatch-warn");
     if (mOfferUrl) {
       mOfferUrl.addEventListener("input", () => {
-        const info = detectPlatformClient(mOfferUrl.value.trim());
+        const rawVal = mOfferUrl.value.trim();
+        const info = detectPlatformClient(rawVal);
         if (info.platform) {
           mOfferPlat.value = info.platform;
           mOfferCond.value = info.condition;
+        }
+        if (mOfferWarn) {
+          const skuRe = /\b(?:[a-z]{1,4}\d{2,4}[a-z0-9]{0,4}|\d{2}[a-z]{1,3}\d{2,3}[a-z]?|\d{2,3}hz)\b/gi;
+          const parentTokens = new Set((deal.name.toLowerCase().match(skuRe) || []).filter(tk => tk.length >= 4 && !/^(1080p|202\d)$/.test(tk)));
+          let slugText = "";
+          try { slugText = decodeURIComponent(new URL(rawVal).pathname).toLowerCase().replace(/[^a-z0-9]+/g, " "); } catch {}
+          const urlTokens = (slugText.match(skuRe) || []).filter(tk => tk.length >= 4 && !/^(mlb\d+|mlbu\d+|1080p|202\d)$/.test(tk));
+          const conflicts = [...new Set(urlTokens.filter(tk => parentTokens.size > 0 && !parentTokens.has(tk) && [...parentTokens].some(pt => (/hz$/.test(tk) && /hz$/.test(pt)) || (!/hz$/.test(tk) && !/hz$/.test(pt) && tk.slice(0, 2) === pt.slice(0, 2)))))];
+          if (conflicts.length > 0) {
+            mOfferWarn.textContent = `⚠️ Atenção: o link menciona "${conflicts.join(", ").toUpperCase()}", que parece divergir do modelo "${deal.name}". Considere cadastrar como produto separado para não misturar preços.`;
+            mOfferWarn.hidden = false;
+          } else {
+            mOfferWarn.textContent = "";
+            mOfferWarn.hidden = true;
+          }
         }
       });
     }
@@ -8701,7 +8738,7 @@ const APP = (() => {
             const afterMsg = document.getElementById("modal-sync-msg");
             if (afterMsg) {
               afterMsg.textContent = nextVal
-                ? "Notificação de preço (Cron diário + Webhook) ativada ✓"
+                ? "Notificação de preço (Cron 3x/dia + Webhook) ativada ✓"
                 : "Notificação de preço desativada.";
             }
           } else if (modalMsg) {

@@ -23,49 +23,20 @@ function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/**
- * Lists curated products joined with their multi-platform offers and historical price snapshots.
- */
-export async function listCuratedDeals(
-  env: Env,
-  options: { includeUnfeatured?: boolean } = {}
-): Promise<CuratedDealDTO[]> {
-  const sql = options.includeUnfeatured
-    ? "SELECT * FROM curated_products ORDER BY updated_at DESC"
-    : "SELECT * FROM curated_products WHERE is_featured = 1 AND status != 'arquivado' ORDER BY updated_at DESC";
-
-  const { results: products } = await env.DB.prepare(sql).all<CuratedProductRow>();
-  if (products.length === 0) return [];
-
-  const ids = products.map((p) => p.id);
-  const placeholders = ids.map(() => "?").join(", ");
-
-  const [offersRes, snapshotsRes] = await Promise.all([
-    env.DB.prepare(
-      `SELECT * FROM product_offers
-       WHERE product_id IN (${placeholders}) AND is_active = 1
-       ORDER BY current_price ASC, updated_at DESC`
-    )
-      .bind(...ids)
-      .all<ProductOfferRow>(),
-    env.DB.prepare(
-      `SELECT * FROM price_snapshots
-       WHERE product_id IN (${placeholders})
-       ORDER BY recorded_at ASC, created_at ASC`
-    )
-      .bind(...ids)
-      .all<PriceSnapshotRow>(),
-  ]);
-
+function hydrateCuratedDeals(
+  products: CuratedProductRow[],
+  offersList: ProductOfferRow[],
+  snapshotsList: PriceSnapshotRow[]
+): CuratedDealDTO[] {
   const offersByProduct = new Map<string, ProductOfferRow[]>();
-  for (const offer of offersRes.results) {
+  for (const offer of offersList) {
     const list = offersByProduct.get(offer.product_id) ?? [];
     list.push(offer);
     offersByProduct.set(offer.product_id, list);
   }
 
   const historyByProduct = new Map<string, PriceSnapshotRow[]>();
-  for (const snap of snapshotsRes.results) {
+  for (const snap of snapshotsList) {
     const list = historyByProduct.get(snap.product_id) ?? [];
     list.push(snap);
     historyByProduct.set(snap.product_id, list);
@@ -141,11 +112,120 @@ export async function listCuratedDeals(
   });
 }
 
+/**
+ * Lists curated products joined with their multi-platform offers and historical price snapshots.
+ */
+export async function listCuratedDeals(
+  env: Env,
+  options: { includeUnfeatured?: boolean } = {}
+): Promise<CuratedDealDTO[]> {
+  const sql = options.includeUnfeatured
+    ? "SELECT * FROM curated_products ORDER BY updated_at DESC"
+    : "SELECT * FROM curated_products WHERE is_featured = 1 AND status != 'arquivado' ORDER BY updated_at DESC";
+
+  const { results: products } = await env.DB.prepare(sql).all<CuratedProductRow>();
+  if (products.length === 0) return [];
+
+  const ids = products.map((p) => p.id);
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const [offersRes, snapshotsRes] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT * FROM product_offers
+       WHERE product_id IN (${placeholders}) AND is_active = 1
+       ORDER BY current_price ASC, updated_at DESC`
+    ).bind(...ids),
+    env.DB.prepare(
+      `SELECT * FROM price_snapshots
+       WHERE product_id IN (${placeholders})
+       ORDER BY recorded_at ASC, created_at ASC`
+    ).bind(...ids),
+  ]);
+
+  return hydrateCuratedDeals(
+    products,
+    offersRes.results as unknown as ProductOfferRow[],
+    snapshotsRes.results as unknown as PriceSnapshotRow[]
+  );
+}
+
+/**
+ * Fetches a single curated product with its active offers and history in one D1 batch round-trip.
+ */
+export async function getCuratedDealById(
+  productId: string,
+  env: Env
+): Promise<CuratedDealDTO | null> {
+  const [prodRes, offersRes, snapshotsRes] = await env.DB.batch([
+    env.DB.prepare("SELECT * FROM curated_products WHERE id = ? LIMIT 1").bind(productId),
+    env.DB.prepare(
+      `SELECT * FROM product_offers
+       WHERE product_id = ? AND is_active = 1
+       ORDER BY current_price ASC, updated_at DESC`
+    ).bind(productId),
+    env.DB.prepare(
+      `SELECT * FROM price_snapshots
+       WHERE product_id = ?
+       ORDER BY recorded_at ASC, created_at ASC`
+    ).bind(productId),
+  ]);
+
+  const products = prodRes.results as unknown as CuratedProductRow[];
+  if (products.length === 0) return null;
+
+  return hydrateCuratedDeals(
+    products,
+    offersRes.results as unknown as ProductOfferRow[],
+    snapshotsRes.results as unknown as PriceSnapshotRow[]
+  )[0];
+}
+
+export async function countAutoTrackedDeals(env: Env): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(DISTINCT p.id) AS total
+     FROM curated_products p
+     INNER JOIN product_offers o ON o.product_id = p.id AND o.is_active = 1
+     WHERE p.auto_track = 1 AND p.status != 'arquivado'`
+  ).first<{ total: number }>();
+  return Number(row?.total ?? 0);
+}
+
 export async function listAutoTrackedDeals(env: Env, maxProducts = 10): Promise<CuratedDealDTO[]> {
-  const all = await listCuratedDeals(env, { includeUnfeatured: true });
-  return all
-    .filter((d) => d.auto_track && d.status !== "arquivado" && d.offers.length > 0)
-    .slice(0, Math.max(1, maxProducts));
+  const safeLimit = Math.max(1, Math.min(50, maxProducts));
+  const { results: products } = await env.DB.prepare(
+    `SELECT p.*
+     FROM curated_products p
+     WHERE p.auto_track = 1
+       AND p.status != 'arquivado'
+       AND EXISTS (SELECT 1 FROM product_offers o WHERE o.product_id = p.id AND o.is_active = 1)
+     ORDER BY p.updated_at DESC
+     LIMIT ?`
+  )
+    .bind(safeLimit)
+    .all<CuratedProductRow>();
+
+  if (products.length === 0) return [];
+  const ids = products.map((p) => p.id);
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const [offersRes, snapshotsRes] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT * FROM product_offers
+       WHERE product_id IN (${placeholders}) AND is_active = 1
+       ORDER BY current_price ASC, updated_at DESC`
+    ).bind(...ids),
+    env.DB.prepare(
+      `SELECT * FROM price_snapshots
+       WHERE product_id IN (${placeholders})
+       ORDER BY recorded_at ASC, created_at ASC`
+    ).bind(...ids),
+  ]);
+
+  return hydrateCuratedDeals(
+    products,
+    offersRes.results as unknown as ProductOfferRow[],
+    snapshotsRes.results as unknown as PriceSnapshotRow[]
+  );
 }
 
 export async function createCuratedProduct(
@@ -316,12 +396,15 @@ export async function deleteCuratedProduct(id: string, env: Env): Promise<boolea
 export async function addOfferToProduct(
   productId: string,
   input: CreateOfferInput,
-  env: Env
+  env: Env,
+  options: { skipProductCheck?: boolean } = {}
 ): Promise<ProductOfferRow> {
-  const exists = await env.DB.prepare("SELECT id FROM curated_products WHERE id = ?")
-    .bind(productId)
-    .first<{ id: string }>();
-  if (!exists) throw new Error("Produto não encontrado.");
+  if (!options.skipProductCheck) {
+    const exists = await env.DB.prepare("SELECT id FROM curated_products WHERE id = ?")
+      .bind(productId)
+      .first<{ id: string }>();
+    if (!exists) throw new Error("Produto não encontrado.");
+  }
 
   const parsedUrl = normalizePublicUrl(input.url);
   const detected = detectPlatform(parsedUrl);

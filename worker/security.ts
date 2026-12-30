@@ -1,6 +1,19 @@
 import * as Sentry from "@sentry/cloudflare";
 import type { Env } from "./env.d.ts";
 
+export function redactSensitiveUrl(input: string): string {
+  return input
+    .replace(
+      /(https?:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/)[^/\s]+\/[^/\s?#]+/gi,
+      "$1[REDACTED]"
+    )
+    .replace(/(https?:\/\/api\.telegram\.org\/bot)[^/\s]+/gi, "$1[REDACTED]")
+    .replace(
+      /([?&](?:token|api_token|apikey|api_key|key|secret|chat_id|sig|signature|auth)=)[^&\s]+/gi,
+      "$1[REDACTED]"
+    );
+}
+
 export function logInfo(event: string, data: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ level: "info", event, timestamp: new Date().toISOString(), ...data }));
 }

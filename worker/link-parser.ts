@@ -50,6 +50,9 @@ const TECH_ACRONYMS: Record<string, string> = {
   "amd": "AMD", "nvidia": "NVIDIA", "samsung": "Samsung", "apple": "Apple",
   "lenovo": "Lenovo", "nintendo": "Nintendo", "sony": "Sony", "xbox": "Xbox",
   "xiaomi": "Xiaomi", "motorola": "Motorola", "esim": "eSIM",
+  "gopro": "GoPro", "hypersmooth": "HyperSmooth", "hero": "HERO",
+  "hdr10": "HDR10", "srgb": "sRGB", "gtg": "GtG", "mbr": "MBR",
+  "freesync": "FreeSync", "g-sync": "G-SYNC", "gsync": "G-SYNC",
 };
 
 const LOWERCASE_WORDS = new Set(["de", "da", "do", "das", "dos", "com", "em", "para", "por", "e", "ou", "a", "o"]);

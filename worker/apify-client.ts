@@ -309,7 +309,7 @@ export function normalizeActorRow(
   }
   const location = pickLocation(row) || inferredLoc;
   const shippingInfo = pickShipping(row);
-  const paymentInfo = pickPaymentInfo(row);
+  const paymentInfo = pickPaymentInfo(row, price);
   const condition = detectNormalizedCondition(row, fallbackCondition);
 
   return {
@@ -408,36 +408,82 @@ function pickLocation(row: Record<string, unknown>): string | null {
   return null;
 }
 
-function pickShipping(row: Record<string, unknown>): string | null {
+export function pickShipping(row: Record<string, unknown>): string | null {
+  const parts: string[] = [];
   const isFull =
     row.isFull === true ||
     row.full === true ||
     row.fulfillment === "full" ||
-    (typeof row.logisticType === "string" && row.logisticType.toLowerCase() === "fulfillment");
-  if (row.freeShipping === true || row.isFreeShipping === true) {
-    return isFull ? "Frete grátis · Full" : "Frete grátis";
+    (typeof row.logisticType === "string" && row.logisticType.toLowerCase() === "fulfillment") ||
+    (row.shipping !== null &&
+      typeof row.shipping === "object" &&
+      (row.shipping as Record<string, unknown>).logistic_type === "fulfillment");
+
+  const isFree =
+    row.freeShipping === true ||
+    row.isFreeShipping === true ||
+    (row.shipping !== null &&
+      typeof row.shipping === "object" &&
+      ((row.shipping as Record<string, unknown>).free_shipping === true ||
+        (row.shipping as Record<string, unknown>).free === true));
+
+  if (row.isPrime === true) {
+    parts.push("Amazon Prime");
+    parts.push("Frete grátis");
+  } else if (isFree) {
+    parts.push("Frete grátis");
+  } else if (row.olxPay === true) {
+    parts.push("OLX Pay");
   }
-  if (row.isPrime === true) return "Amazon Prime · Frete grátis";
-  if (row.olxPay === true) return "OLX Pay";
-  if (isFull) return "Mercado Livre Full";
-  if (row.shipping && typeof row.shipping === "object") {
-    const s = row.shipping as Record<string, unknown>;
-    if (s.free_shipping === true || s.free === true) {
-      return s.logistic_type === "fulfillment" ? "Frete grátis · Full" : "Frete grátis";
-    }
+
+  if (isFull) parts.push("Full");
+
+  const officialStoreName = pickString(row, ["officialStoreName"]);
+  if (row.isOfficialStore === true && officialStoreName) {
+    parts.push(`Loja oficial ${officialStoreName}`);
+  } else if (row.isAmazonChoice === true) {
+    parts.push("Escolha da Amazon");
+  } else if (row.isBestSeller === true) {
+    parts.push("Mais vendido");
   }
-  return pickString(row, ["shippingText", "deliveryInfo"]);
+
+  if (parts.length > 0) return parts.join(" · ");
+
+  const rawText = pickString(row, ["shippingText", "deliveryInfo", "delivery"]);
+  if (rawText && /gr[áa]tis/i.test(rawText)) return "Frete grátis";
+  return rawText;
 }
 
-function pickPaymentInfo(row: Record<string, unknown>): string | null {
+function formatBrlCompact(val: number): string {
+  return `R$ ${val.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function pickPaymentInfo(row: Record<string, unknown>, currentPrice: number | null = null): string | null {
+  const condPrice = pickPrice(row, ["conditionalPrice"]);
+  const condNote = pickString(row, ["conditionalPriceNote"]);
+  if (condPrice !== null && condNote) {
+    return `${formatBrlCompact(condPrice)} ${condNote}`.slice(0, 80);
+  }
+
   const direct = pickString(row, ["installments", "paymentInfo", "installmentText", "pixDiscount"]);
   if (direct) return direct.slice(0, 80);
+
   if (row.installments && typeof row.installments === "object") {
     const inst = row.installments as Record<string, unknown>;
     const qty = Number(inst.quantity ?? inst.count ?? 0);
+    const amount = Number(inst.amount ?? 0);
+    const total = Number(inst.total ?? 0);
     if (qty > 1) {
-      const noInterest = inst.rate === 0 || inst.interestFree === true;
-      return noInterest ? `${qty}x sem juros` : `${qty}x`;
+      const noInterest =
+        inst.rate === 0 ||
+        inst.interestFree === true ||
+        (total > 0 && currentPrice !== null && currentPrice > 0 && total <= currentPrice * 1.015);
+      if (Number.isFinite(amount) && amount > 0) {
+        return noInterest
+          ? `${qty}x de ${formatBrlCompact(amount)} sem juros`
+          : `Até ${qty}x de ${formatBrlCompact(amount)}`;
+      }
+      return noInterest ? `${qty}x sem juros` : `Até ${qty}x`;
     }
   }
   return null;

@@ -22,10 +22,12 @@ import {
   addOfferToProduct,
   addPriceSnapshot,
   canonicalizeExistingDatabaseRecords,
+  countAutoTrackedDeals,
   createCuratedProduct,
   deleteCuratedProduct,
   deleteOffer,
   deletePriceSnapshot,
+  getCuratedDealById,
   listAutoTrackedDeals,
   listCuratedDeals,
   updateCuratedProduct,
@@ -39,6 +41,7 @@ import {
   jsonResponse,
   logError,
   logInfo,
+  redactSensitiveUrl,
   verifyAdminRequest,
 } from "./security.ts";
 import {
@@ -596,7 +599,7 @@ const workerHandler: WorkerExportedHandler<Env> = {
 
         // GET /api/admin/capabilities — checks Apify, Webhook & Cron auto-track status
         if (pathname === "/api/admin/capabilities" && method === "GET") {
-          const tracked = await listAutoTrackedDeals(env, 100);
+          const autoTrackCount = await countAutoTrackedDeals(env);
           return jsonResponse(
             {
               apify_enabled: Boolean(env.APIFY_API_TOKEN?.trim()),
@@ -605,7 +608,7 @@ const workerHandler: WorkerExportedHandler<Env> = {
               webhook_enabled: Boolean(env.ALERT_WEBHOOK_URL?.trim()),
               cooldown_hours: Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24")),
               cron_schedule: CRON_SCHEDULE,
-              auto_track_count: tracked.length,
+              auto_track_count: autoTrackCount,
             },
             { headers: { "Cache-Control": "no-store" } },
             corsHeaders
@@ -775,8 +778,7 @@ const workerHandler: WorkerExportedHandler<Env> = {
           }
 
           const productId = refreshMatch[1];
-          const allDeals = await listCuratedDeals(env, { includeUnfeatured: true });
-          const target = allDeals.find((d) => d.id === productId);
+          const target = await getCuratedDealById(productId, env);
           if (!target) {
             return errorResponse("Produto não encontrado.", 404, corsHeaders);
           }
@@ -902,8 +904,10 @@ const workerHandler: WorkerExportedHandler<Env> = {
             return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
           }
 
-          const beforeDeals = await listCuratedDeals(env, { includeUnfeatured: true });
-          const parentBefore = beforeDeals.find((d) => d.id === productId) ?? null;
+          const parentBefore = await getCuratedDealById(productId, env);
+          if (!parentBefore) {
+            return errorResponse("Produto não encontrado.", 404, corsHeaders);
+          }
 
           const offer = await addOfferToProduct(
             productId,
@@ -920,7 +924,8 @@ const workerHandler: WorkerExportedHandler<Env> = {
               payment_info: body.payment_info,
               recorded_at: body.recorded_at,
             },
-            env
+            env,
+            { skipProductCheck: true }
           );
 
           let alertDispatched: { triggered: boolean; delivered: boolean; type?: string } = {
@@ -986,8 +991,7 @@ const workerHandler: WorkerExportedHandler<Env> = {
               delivered: false,
             };
             if (existingOffer && body.current_price !== undefined) {
-              const allDeals = await listCuratedDeals(env, { includeUnfeatured: true });
-              const parentDeal = allDeals.find((d) => d.id === existingOffer.product_id);
+              const parentDeal = await getCuratedDealById(existingOffer.product_id, env);
               if (parentDeal?.auto_track) {
                 const cooldownHours = Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24"));
                 const evalRes = evaluatePriceAlertCandidate(
@@ -1155,6 +1159,32 @@ export default Sentry.withSentry(
       environment,
       ...(release ? { release } : {}),
       tracesSampleRate: resolveSentryTracesSampleRate(env.SENTRY_TRACES_SAMPLE_RATE, environment),
+      beforeSendSpan: (span) => {
+        if (typeof span.name === "string") {
+          span.name = redactSensitiveUrl(span.name);
+        }
+        if (span.attributes && typeof span.attributes === "object") {
+          for (const [k, v] of Object.entries(span.attributes)) {
+            if (typeof v === "string") {
+              span.attributes[k] = redactSensitiveUrl(v);
+            }
+          }
+        }
+        return span;
+      },
+      beforeBreadcrumb: (breadcrumb) => {
+        if (typeof breadcrumb.message === "string") {
+          breadcrumb.message = redactSensitiveUrl(breadcrumb.message);
+        }
+        if (breadcrumb.data && typeof breadcrumb.data === "object") {
+          for (const [k, v] of Object.entries(breadcrumb.data)) {
+            if (typeof v === "string") {
+              breadcrumb.data[k] = redactSensitiveUrl(v);
+            }
+          }
+        }
+        return breadcrumb;
+      },
       integrations: [
         Sentry.cronTriggersIntegration({
           monitorSlug: (cron) => CRON_MONITOR_SLUGS[cron],

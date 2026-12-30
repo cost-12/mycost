@@ -3,7 +3,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { evaluatePriceAlertCandidate } from "../worker/alerts.ts";
-import { detectPlatform, normalizePublicUrl, upgradeMarketplaceImageUrl } from "../worker/link-parser.ts";
+import { pickPaymentInfo, pickShipping } from "../worker/apify-client.ts";
+import {
+  detectPlatform,
+  formatSmartTitle,
+  normalizePublicUrl,
+  upgradeMarketplaceImageUrl,
+} from "../worker/link-parser.ts";
+import { redactSensitiveUrl } from "../worker/security.ts";
 import { DEAL_CATEGORIES, isValidCategory } from "../worker/types.ts";
 
 const EMPTY_STATS = {
@@ -123,13 +130,56 @@ test("enforces per-offer cooldown without blocking another store on the same pro
   assert.equal(storeABigSwing.alertType, "price_increase");
 });
 
-test("link-parser canonicalizes marketplace URLs and upgrades OLX thumbnails", () => {
+test("link-parser canonicalizes marketplace URLs, formats acronyms, and upgrades OLX thumbnails", () => {
   const amz = normalizePublicUrl("https://www.amazon.com.br/Monitor-LG/dp/B0D8DPT7ZY/ref=sr_1_1?qid=123");
   assert.equal(amz.toString(), "https://www.amazon.com.br/dp/B0D8DPT7ZY");
   assert.equal(detectPlatform(amz).platform, "Amazon");
 
   const upgraded = upgradeMarketplaceImageUrl("https://img.olx.com.br/thumbs120x120/12/12345.jpg");
   assert.equal(upgraded, "https://img.olx.com.br/thumbs700x500/12/12345.jpg");
+
+  assert.equal(
+    formatSmartTitle("gopro hero bundle 12mp hypersmooth hdr10 freesync"),
+    "GoPro HERO Bundle 12MP HyperSmooth HDR10 FreeSync"
+  );
+});
+
+test("redactSensitiveUrl scrubs Discord webhooks, Telegram bot tokens, and secret query params", () => {
+  assert.equal(
+    redactSensitiveUrl("POST https://discord.com/api/webhooks/123456789/superSecretToken_abc"),
+    "POST https://discord.com/api/webhooks/[REDACTED]"
+  );
+  assert.equal(
+    redactSensitiveUrl("POST https://api.telegram.org/bot12345:AAHsecret/sendMessage?chat_id=9999"),
+    "POST https://api.telegram.org/bot[REDACTED]/sendMessage?chat_id=[REDACTED]"
+  );
+  assert.equal(
+    redactSensitiveUrl("GET https://api.example.com/v1/items?token=abc123&page=1"),
+    "GET https://api.example.com/v1/items?token=[REDACTED]&page=1"
+  );
+});
+
+test("pickPaymentInfo and pickShipping preserve full installments, Pix, and official stores", () => {
+  // Missing rate field, but total == price => inferred sem juros + exact amount
+  assert.equal(
+    pickPaymentInfo({ installments: { quantity: 10, amount: 91.9, total: 919 } }, 919),
+    "10x de R$ 91,90 sem juros"
+  );
+  // With interest
+  assert.equal(
+    pickPaymentInfo({ installments: { quantity: 12, amount: 62.76, total: 753.12 } }, 649),
+    "Até 12x de R$ 62,76"
+  );
+  // Pix conditional price takes precedence
+  assert.equal(
+    pickPaymentInfo({ conditionalPrice: 1829, conditionalPriceNote: "no Pix" }, 2029.9),
+    "R$ 1.829,00 no Pix"
+  );
+  // Shipping keeps Free + Full + Official store
+  assert.equal(
+    pickShipping({ freeShipping: true, logisticType: "fulfillment", isOfficialStore: true, officialStoreName: "LG" }),
+    "Frete grátis · Full · Loja oficial LG"
+  );
 });
 
 test("inline scripts in index.html parse cleanly with Node vm", () => {
