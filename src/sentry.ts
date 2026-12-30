@@ -20,6 +20,9 @@ if (dsn) {
     dsn,
     environment,
     ...(release ? { release } : {}),
+    // Route production/Worker envelopes through same-origin /api/sentry-tunnel
+    // so ad blockers (e.g. uBlock Origin / Opera) do not drop browser telemetry.
+    ...(!import.meta.env.DEV ? { tunnel: { path: "/api/sentry-tunnel" } } : {}),
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration(),

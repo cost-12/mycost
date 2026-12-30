@@ -32,6 +32,7 @@ const SKIP_DIRS = new Set([
   'public',
   'worker',
   'migrations',
+  'tests',
 ]);
 
 function discoverHtmlInputs(

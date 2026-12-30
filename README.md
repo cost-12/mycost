@@ -26,15 +26,16 @@ O projeto combina:
 | `worker/apify-client.ts` | Cliente da API Apify (`run-sync-get-dataset-items`) para busca e extração em OLX, Mercado Livre, Amazon BR e Shopee BR. |
 | `worker/security.ts` | Allowlist de CORS, headers de segurança HTTP (`applySecurityHeaders`, `jsonResponse`), logs JSON estruturados e autenticação `ADMIN_SECRET` em tempo constante (SHA-256 + `timingSafeEqual`). |
 | `worker/types.ts` / `worker/env.d.ts` | Tipos de domínio (`CuratedDealDTO`, ofertas, snapshots, `PriceAlertRow`) e tipagem dos bindings/handlers do Worker (`DB`, `ASSETS`, `scheduled`, secrets). |
-| `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql` (schema base), `0002_auto_track_alerts.sql` (`auto_track`, cooldown e `price_alerts`) e `0003_new_products_expansion.sql` (9 categorias, `coupon_code`, `payment_info` e alerta `official_promo`). |
-| `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces), Cron Trigger (`0 12 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas. |
+| `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql`, `0002_auto_track_alerts.sql`, `0003_new_products_expansion.sql` (9 categorias, cupom, pagamento, `official_promo`) e `0004_bidirectional_price_alerts.sql` (alerta `price_increase` e cooldown por oferta). |
+| `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces + `CF_VERSION_METADATA`), Cron Trigger 3x/dia (`0 11,17,23 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas (incl. Sentry). |
 | `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
 | `src/sentry.ts` | Inicialização do `@sentry/browser` (`mycost-frontend`) com Tracing distribuído, Session Replay e release automático em build. |
 | `src/assets/images/` | Backdrops otimizados em WebP (1376×768) do tema `liquid` (`liquid_blur_ambient_*.webp` ~23 KB e `liquid_blur_hero_*.webp` ~35 KB). |
 | `public/` | `favicon.ico` único e `_headers` (cabeçalhos de segurança HTTP e cache imutável `/assets/*` aplicados diretamente pela borda do Workers Static Assets). |
 | `package.json` / `tsconfig*.json` | Scripts de build, checagem de tipos (`tsconfig.json` + `tsconfig.worker.json`) e comandos Wrangler. |
 | `.env.example` / `.gitignore` | Template de variáveis/secrets locais e exclusões de build/segredos (`dist/`, `.wrangler/`, `.dev.vars`). |
-| `.github/ISSUE_TEMPLATE/` | Formulários estruturados do GitHub Issues (`improvement.yml`, `bug.yml`, `config.yml`). |
+| `.github/` | Formulários de Issues (`.github/ISSUE_TEMPLATE/`) e pipeline CI (`.github/workflows/ci.yml`) rodando `lint`, `test`, `build` e validação das migrações D1. |
+| `tests/worker.test.mjs` | Suíte de testes unitários Node 22 (`npm test`) para motor de alertas bidirecionais, categorias, parser de links e sintaxe dos scripts inline de `index.html`. |
 
 ---
 
@@ -51,6 +52,7 @@ npm run dev                # Sobe Vite dev server em 0.0.0.0:3000 (modo estátic
 npm run build              # Gera bundle estático em dist/
 npm run preview            # Serve dist/ localmente
 npm run lint               # Executa tsc --noEmit && tsc -p tsconfig.worker.json --noEmit
+npm test                   # Executa testes unitários Node 22 (alertas, parser e scripts inline)
 npm run worker:dev         # Executa Worker + D1 local + dist/ via Wrangler
 npm run worker:deploy      # Publica Worker e assets (executar npm run build antes)
 npm run worker:types       # Gera tipos de bindings a partir de wrangler.jsonc
@@ -66,8 +68,8 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | --- | --- | --- | --- |
 | `ADMIN_SECRET` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Chave Bearer exigida em todas as rotas `/api/admin/*`. |
 | `APIFY_API_TOKEN` | Secret (Runtime) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Token da Apify usado em `/api/admin/parse-link`, `/api/admin/apify/search`, `/api/admin/products/:id/refresh-apify` e Cron `auto_track`. |
-| `ALERT_WEBHOOK_URL` | Secret (Runtime, opcional) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Webhook Discord, Telegram Bot API (`sendMessage?chat_id=...`) ou JSON/Slack para alertas de preço-alvo, queda ≥ 10% ou oferta oficial ≥ 15% OFF (`official_promo`). |
-| `ALERT_COOLDOWN_HOURS` | Var (`wrangler.jsonc`) | `"24"` | Janela mínima de deduplicação (horas) entre alertas do mesmo produto (furada apenas se cair mais ≥ 5%). |
+| `ALERT_WEBHOOK_URL` | Secret (Runtime, opcional) | Cloudflare Workers Runtime Secrets / `.dev.vars` | Webhook Discord, Telegram Bot API (`sendMessage?chat_id=...`) ou JSON/Slack para alertas bidirecionais (preço-alvo, queda, alta `price_increase` e oferta oficial ≥ 15% OFF). |
+| `ALERT_COOLDOWN_HOURS` | Var (`wrangler.jsonc`) | `"24"` | Janela mínima de deduplicação por oferta/loja (horas), furada automaticamente se houver variação ≥ 5% (para cima ou para baixo). |
 | `ALLOWED_ORIGIN` | Var (`wrangler.jsonc`) | `https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787` | Lista CSV de origens permitidas em CORS (sempre reflete apenas uma origem válida por resposta). |
 | `PUBLIC_DEALS_CACHE_TTL` | Var (`wrangler.jsonc`) | `"300"` | TTL em segundos do cache de borda em `GET /api/deals`. |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` / `SENTRY_TRACES_SAMPLE_RATE` | Vars (`wrangler.jsonc`) | Projeto `cost-12/mycost-worker` | Instrumentação `@sentry/cloudflare` (erros, tracing `0.1` em prod / `1.0` em dev, logs e Cron monitor `mycost-deals-auto-track`), com release automático via `CF_VERSION_METADATA`. |
@@ -109,6 +111,7 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | `GET/HEAD /api/deals` | Edge Cache (`s-maxage=300`, `stale-while-revalidate=600`) | Retorna lista completa de produtos curados com ofertas ativas e histórico de preços do D1. Invalidado automaticamente após mutações admin ou Cron. |
 | `GET/HEAD /api/github?handle=<user>` | Edge Cache (`s-maxage=3600`, `stale-while-revalidate=7200`) | Proxy cacheado para `api.github.com/users/{handle}` + `/repos?sort=updated&per_page=12`, evitando rate-limit de 60 req/h por IP no navegador. |
 | `GET/HEAD /api/image-proxy?url=<cdn>` | Edge Cache (`s-maxage=86400`, `stale-while-revalidate=604800`) | Proxy same-origin restrito a allowlist de CDNs de marketplaces (`mlstatic.com`, `img.olx.com.br`, `media-amazon.com`, `mlcdn.com.br`, etc.), bloqueando SVG e servindo com `CSP: default-src 'none'` (evita quebra de miniaturas sob VPN/uBlock). |
+| `POST /api/sentry-tunnel` | Sem cache | Túnel gerenciado (`Sentry.serveTunnelIntegration`) que encaminha envelopes do front-end (`mycost-frontend`) same-origin para o Sentry sem bloqueio por ad-blockers. |
 
 ### Rotas Administrativas (`Authorization: Bearer <ADMIN_SECRET>` ou `X-Admin-Secret`)
 
@@ -128,12 +131,12 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | `PATCH/DELETE /api/admin/offers/:id` | Edita oferta (gravando snapshot automático quando o preço muda) ou exclui oferta. |
 | `POST /api/admin/products/:id/snapshots` / `DELETE /api/admin/snapshots/:id` | Registra ou remove cotações históricas manuais por período (`YYYY-MM-DD`). |
 
-### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` + `0002_auto_track_alerts.sql` + `0003_new_products_expansion.sql`)
+### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` → `0004_bidirectional_price_alerts.sql`)
 
-- **`curated_products`**: `id`, `name`, `category` (9 categorias: `Monitores`, `Periféricos`, `Armazenamento`, `PC & Hardware`, `Smartphones`, `Laptops`, `Consoles`, `Bolsas & Cases`, `Mobile/Reposição`), `condition_scope` (`new|used|both`), `status` (`promocao|pesquisando|comprado|arquivado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_featured`, `auto_track` (opt-in Cron), `last_alerted_at`, `last_alerted_price`, `created_at`, `updated_at`.
-- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `coupon_code`, `payment_info`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
+- **`curated_products`**: `id`, `name`, `category` (9 categorias: `Monitores`, `Periféricos`, `Armazenamento`, `PC & Hardware`, `Smartphones`, `Laptops`, `Consoles`, `Bolsas & Cases`, `Mobile/Reposição`), `condition_scope` (`new|used|both`), `status` (`promocao|pesquisando|comprado|arquivado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_featured`, `auto_track` (opt-in Cron 3x/dia), `last_alerted_at`, `last_alerted_price`, `created_at`, `updated_at`.
+- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `coupon_code`, `payment_info`, `last_alerted_at`, `last_alerted_price`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
 - **`price_snapshots`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `platform`, `condition`, `price`, `recorded_at`, `note`, `created_at`.
-- **`price_alerts`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `alert_type` (`target_reached|price_drop|official_promo|test`), `previous_price`, `new_price`, `target_price`, `drop_pct`, `platform`, `url`, `delivered`, `delivery_error`, `created_at`.
+- **`price_alerts`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `alert_type` (`target_reached|price_drop|price_increase|official_promo|test`), `previous_price`, `new_price`, `target_price`, `drop_pct`, `platform`, `url`, `delivered`, `delivery_error`, `created_at`.
 
 ### Apify Store Actors (`worker/apify-client.ts`)
 

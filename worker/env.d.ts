@@ -74,6 +74,7 @@ export interface Env {
   ALLOWED_ORIGIN?: string;
   PUBLIC_DEALS_CACHE_TTL?: string;
   SENTRY_DSN?: string;
+  SENTRY_FRONTEND_DSN?: string;
   SENTRY_ENVIRONMENT?: string;
   SENTRY_RELEASE?: string;
   SENTRY_TRACES_SAMPLE_RATE?: string;

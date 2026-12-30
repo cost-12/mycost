@@ -54,6 +54,8 @@ export interface ProductOfferRow {
   location: string | null;
   coupon_code: string | null;
   payment_info: string | null;
+  last_alerted_at?: string | null;
+  last_alerted_price?: number | null;
   is_active: number;
   recorded_at: string;
   created_at: string;
@@ -108,7 +110,12 @@ export interface CuratedDealDTO {
   stats: CuratedDealStats;
 }
 
-export type PriceAlertType = "target_reached" | "price_drop" | "official_promo" | "test";
+export type PriceAlertType =
+  | "target_reached"
+  | "price_drop"
+  | "price_increase"
+  | "official_promo"
+  | "test";
 
 export interface PriceAlertRow {
   id: string;

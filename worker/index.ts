@@ -58,7 +58,7 @@ import {
 const DEALS_CACHE_KEY_PATH = "/__cache/curated-deals-v1";
 const GITHUB_CACHE_TTL_SECS = 3600;
 const IMAGE_PROXY_CACHE_TTL_SECS = 86400;
-const CRON_SCHEDULE = "0 12 * * *";
+const CRON_SCHEDULE = "0 11,17,23 * * *";
 const CRON_MONITOR_SLUGS: Record<string, string> = {
   [CRON_SCHEDULE]: "mycost-deals-auto-track",
 };
@@ -201,6 +201,7 @@ interface ProductApifyRefreshSummary {
   image_backfilled: boolean;
   alerts_triggered: number;
   alerts_delivered: number;
+  alert_reasons: Array<{ platform: string; reason: string; previous_price: number; new_price: number }>;
   errors: Array<{ offer_id: string; platform: string; reason: string }>;
 }
 
@@ -213,23 +214,26 @@ async function refreshProductOffersViaApify(
   let backfilledImageUrl: string | null = target.image_url;
   let alertsTriggered = 0;
   let alertsDelivered = 0;
+  const alertReasons: ProductApifyRefreshSummary["alert_reasons"] = [];
   const errors: Array<{ offer_id: string; platform: string; reason: string }> = [];
 
   const cooldownHours = Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24"));
-  let currentLastAlertedAt = target.last_alerted_at;
-  let currentLastAlertedPrice = target.last_alerted_price;
   let currentStatus = target.status;
 
   for (const offer of target.offers) {
-    if (!isApifySupportedPlatform(offer.platform)) continue;
     try {
-      const meta = await extractSingleUrlViaApify(offer.url, env);
+      const useApify = isApifySupportedPlatform(offer.platform) && Boolean(env.APIFY_API_TOKEN?.trim());
+      const meta = useApify
+        ? await extractSingleUrlViaApify(offer.url, env)
+        : await parsePublicLinkMetadata(offer.url);
+
       if (meta && !backfilledImageUrl && meta.image_url) {
         backfilledImageUrl = meta.image_url;
         await updateCuratedProduct(target.id, { image_url: backfilledImageUrl }, env);
       }
       if (meta && meta.price !== null && meta.price > 0) {
         const previousPrice = offer.current_price;
+        const providerNote = useApify ? sourceLabel : "Parser OG/JSON-LD";
         const updatedOffer = await updateOffer(
           offer.id,
           {
@@ -237,7 +241,7 @@ async function refreshProductOffersViaApify(
             ...(meta.original_price !== undefined ? { original_price: meta.original_price } : {}),
             ...(meta.shipping_info ? { shipping_info: meta.shipping_info } : {}),
             ...(meta.payment_info ? { payment_info: meta.payment_info } : {}),
-            snapshot_note: `Atualizado via ${sourceLabel} (${offer.platform})`,
+            snapshot_note: `Atualizado via ${providerNote} (${offer.platform})`,
           },
           env
         );
@@ -246,17 +250,29 @@ async function refreshProductOffersViaApify(
         const evaluation = evaluatePriceAlertCandidate(
           {
             target_price: target.target_price,
-            last_alerted_at: currentLastAlertedAt,
-            last_alerted_price: currentLastAlertedPrice,
+            last_alerted_at: target.last_alerted_at,
+            last_alerted_price: target.last_alerted_price,
             stats: target.stats,
           },
           meta.price,
           previousPrice,
-          { cooldownHours, originalPrice: meta.original_price ?? offer.original_price }
+          {
+            cooldownHours,
+            originalPrice: meta.original_price ?? offer.original_price,
+            offerLastAlertedAt: offer.last_alerted_at ?? null,
+            offerLastAlertedPrice: offer.last_alerted_price ?? null,
+          }
         );
 
+        alertReasons.push({
+          platform: offer.platform,
+          reason: evaluation.reason,
+          previous_price: previousPrice,
+          new_price: meta.price,
+        });
+
         if (evaluation.shouldAlert && updatedOffer) {
-          const { alert, dispatch } = await recordAndDispatchAlert(
+          const { dispatch } = await recordAndDispatchAlert(
             target,
             updatedOffer,
             evaluation,
@@ -264,8 +280,6 @@ async function refreshProductOffersViaApify(
           );
           alertsTriggered++;
           if (dispatch.delivered) alertsDelivered++;
-          currentLastAlertedAt = alert.created_at;
-          currentLastAlertedPrice = evaluation.newPrice;
 
           if (evaluation.alertType === "target_reached" && currentStatus === "pesquisando") {
             currentStatus = "promocao";
@@ -290,6 +304,7 @@ async function refreshProductOffersViaApify(
     image_backfilled: Boolean(!target.image_url && backfilledImageUrl),
     alerts_triggered: alertsTriggered,
     alerts_delivered: alertsDelivered,
+    alert_reasons: alertReasons,
     errors,
   };
 }
@@ -887,6 +902,9 @@ const workerHandler: WorkerExportedHandler<Env> = {
             return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
           }
 
+          const beforeDeals = await listCuratedDeals(env, { includeUnfeatured: true });
+          const parentBefore = beforeDeals.find((d) => d.id === productId) ?? null;
+
           const offer = await addOfferToProduct(
             productId,
             {
@@ -905,9 +923,36 @@ const workerHandler: WorkerExportedHandler<Env> = {
             env
           );
 
+          let alertDispatched: { triggered: boolean; delivered: boolean; type?: string } = {
+            triggered: false,
+            delivered: false,
+          };
+          if (parentBefore?.auto_track) {
+            const cooldownHours = Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24"));
+            const evalRes = evaluatePriceAlertCandidate(
+              parentBefore,
+              offer.current_price,
+              parentBefore.stats.best_price,
+              {
+                cooldownHours,
+                originalPrice: offer.original_price,
+                offerLastAlertedAt: null,
+                offerLastAlertedPrice: null,
+              }
+            );
+            if (evalRes.shouldAlert) {
+              const { dispatch } = await recordAndDispatchAlert(parentBefore, offer, evalRes, env);
+              alertDispatched = {
+                triggered: true,
+                delivered: dispatch.delivered,
+                type: evalRes.alertType,
+              };
+            }
+          }
+
           ctx.waitUntil(invalidatePublicDealsCache(request.url));
           return jsonResponse(
-            { offer },
+            { offer, alert: alertDispatched },
             { status: 201, headers: { "Cache-Control": "no-store" } },
             corsHeaders
           );
@@ -926,11 +971,55 @@ const workerHandler: WorkerExportedHandler<Env> = {
             if (body.recorded_at !== undefined && !isIsoDate(body.recorded_at)) {
               return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
             }
+
+            const existingOffer = await env.DB.prepare(
+              "SELECT * FROM product_offers WHERE id = ?"
+            )
+              .bind(offerId)
+              .first<{ product_id: string; current_price: number; original_price: number | null; last_alerted_at?: string | null; last_alerted_price?: number | null }>();
+
             const updated = await updateOffer(offerId, body, env);
             if (!updated) return errorResponse("Oferta não encontrada.", 404, corsHeaders);
+
+            let alertDispatched: { triggered: boolean; delivered: boolean; type?: string; reason?: string } = {
+              triggered: false,
+              delivered: false,
+            };
+            if (existingOffer && body.current_price !== undefined) {
+              const allDeals = await listCuratedDeals(env, { includeUnfeatured: true });
+              const parentDeal = allDeals.find((d) => d.id === existingOffer.product_id);
+              if (parentDeal?.auto_track) {
+                const cooldownHours = Math.max(1, Number(env.ALERT_COOLDOWN_HOURS || "24"));
+                const evalRes = evaluatePriceAlertCandidate(
+                  parentDeal,
+                  updated.current_price,
+                  existingOffer.current_price,
+                  {
+                    cooldownHours,
+                    originalPrice: updated.original_price,
+                    offerLastAlertedAt: existingOffer.last_alerted_at ?? null,
+                    offerLastAlertedPrice: existingOffer.last_alerted_price ?? null,
+                  }
+                );
+                alertDispatched.reason = evalRes.reason;
+                if (evalRes.shouldAlert) {
+                  const { dispatch } = await recordAndDispatchAlert(parentDeal, updated, evalRes, env);
+                  alertDispatched = {
+                    triggered: true,
+                    delivered: dispatch.delivered,
+                    type: evalRes.alertType,
+                    reason: evalRes.reason,
+                  };
+                  if (evalRes.alertType === "target_reached" && parentDeal.status === "pesquisando") {
+                    await updateCuratedProduct(parentDeal.id, { status: "promocao" }, env);
+                  }
+                }
+              }
+            }
+
             ctx.waitUntil(invalidatePublicDealsCache(request.url));
             return jsonResponse(
-              { offer: updated },
+              { offer: updated, alert: alertDispatched },
               { headers: { "Cache-Control": "no-store" } },
               corsHeaders
             );
@@ -1060,6 +1149,7 @@ export default Sentry.withSentry(
       env.SENTRY_ENVIRONMENT || (env.CF_VERSION_METADATA?.id ? "production" : "development")
     ).trim();
     const release = (env.SENTRY_RELEASE || env.CF_VERSION_METADATA?.id || "").trim();
+    const frontendDsn = (env.SENTRY_FRONTEND_DSN || "").trim();
     return {
       dsn,
       environment,
@@ -1068,6 +1158,10 @@ export default Sentry.withSentry(
       integrations: [
         Sentry.cronTriggersIntegration({
           monitorSlug: (cron) => CRON_MONITOR_SLUGS[cron],
+        }),
+        Sentry.serveTunnelIntegration({
+          path: "/api/sentry-tunnel",
+          ...(frontendDsn ? { allowedDsns: [frontendDsn] } : {}),
         }),
       ],
     };

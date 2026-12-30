@@ -4,8 +4,15 @@ import type { CuratedDealDTO, PriceAlertRow, PriceAlertType, ProductOfferRow } f
 
 export interface AlertEvaluation {
   shouldAlert: boolean;
-  reason: "target_reached" | "price_drop" | "official_promo" | "no_trigger" | "cooldown_active";
+  reason:
+    | "target_reached"
+    | "price_drop"
+    | "price_increase"
+    | "official_promo"
+    | "no_trigger"
+    | "cooldown_active";
   alertType?: Exclude<PriceAlertType, "test">;
+  direction: "down" | "up" | "none";
   previousPrice: number | null;
   newPrice: number;
   targetPrice: number | null;
@@ -34,8 +41,9 @@ export function detectWebhookKind(webhookUrl: string): "discord" | "telegram" | 
 }
 
 /**
- * Evaluates whether a refreshed offer price should trigger an alert,
- * enforcing deduplication cooldown unless price drops an extra >= 5% below the last alerted price.
+ * Evaluates whether a refreshed or manually updated offer price should trigger an alert.
+ * Supports bidirectional notifications (both drops and price increases), target-price hits,
+ * and official store promos, with per-offer cooldown deduplication.
  */
 export function evaluatePriceAlertCandidate(
   deal: Pick<CuratedDealDTO, "target_price" | "last_alerted_at" | "last_alerted_price" | "stats">,
@@ -44,20 +52,25 @@ export function evaluatePriceAlertCandidate(
   options: {
     now?: Date;
     cooldownHours?: number;
-    minDropPct?: number;
+    minChangePct?: number;
+    minChangeAbs?: number;
     originalPrice?: number | null;
     minOfficialDiscountPct?: number;
+    offerLastAlertedAt?: string | null;
+    offerLastAlertedPrice?: number | null;
   } = {}
 ): AlertEvaluation {
   const now = options.now ?? new Date();
   const cooldownHours = Math.max(1, options.cooldownHours ?? 24);
-  const minDropPct = options.minDropPct ?? 10;
+  const minChangePct = options.minChangePct ?? 1;
+  const minChangeAbs = options.minChangeAbs ?? 1;
   const minOfficialDiscountPct = options.minOfficialDiscountPct ?? 15;
 
   if (!Number.isFinite(newPrice) || newPrice <= 0) {
     return {
       shouldAlert: false,
       reason: "no_trigger",
+      direction: "none",
       previousPrice,
       newPrice,
       targetPrice: deal.target_price,
@@ -72,10 +85,28 @@ export function evaluatePriceAlertCandidate(
       ? deal.stats.avg_history_price
       : null;
 
+  const hasPreviousOfferPrice = previousPrice !== null && previousPrice > 0;
+  const absDelta = hasPreviousOfferPrice ? Math.abs(newPrice - previousPrice) : 0;
+
   const dropPct =
     baseline !== null && baseline > newPrice
       ? Math.round(((baseline - newPrice) / baseline) * 100)
       : 0;
+
+  const increasePct =
+    hasPreviousOfferPrice && newPrice > previousPrice
+      ? Math.round(((newPrice - previousPrice) / previousPrice) * 100)
+      : 0;
+
+  const hasRealDrop =
+    hasPreviousOfferPrice &&
+    newPrice < previousPrice &&
+    (absDelta >= minChangeAbs || dropPct >= minChangePct);
+
+  const hasRealIncrease =
+    hasPreviousOfferPrice &&
+    newPrice > previousPrice &&
+    (absDelta >= minChangeAbs || increasePct >= minChangePct);
 
   const origPrice =
     options.originalPrice !== null &&
@@ -89,56 +120,95 @@ export function evaluatePriceAlertCandidate(
     origPrice !== null ? Math.round(((origPrice - newPrice) / origPrice) * 100) : 0;
 
   const targetReached = deal.target_price !== null && newPrice <= deal.target_price;
-  const significantDrop = dropPct >= minDropPct;
   const officialPromo = officialDiscountPct >= minOfficialDiscountPct;
 
-  if (!targetReached && !significantDrop && !officialPromo) {
+  if (!targetReached && !hasRealDrop && !hasRealIncrease && !officialPromo) {
     return {
       shouldAlert: false,
       reason: "no_trigger",
+      direction: "none",
       previousPrice: baseline,
       newPrice,
       targetPrice: deal.target_price,
-      dropPct,
+      dropPct: 0,
     };
   }
 
-  // Deduplication cooldown: avoid repeated notifications within cooldownHours
-  // unless price drops at least 5% lower than the last alerted price.
-  if (deal.last_alerted_at) {
-    const lastMs = Date.parse(deal.last_alerted_at);
+  // Per-offer deduplication cooldown (falls back to product-level only if offer fields were omitted).
+  // Any >= 5% swing (up or down) relative to the last alerted price breaks cooldown immediately.
+  const lastAlertedAt =
+    options.offerLastAlertedAt !== undefined ? options.offerLastAlertedAt : deal.last_alerted_at;
+  const lastAlertedPrice =
+    options.offerLastAlertedPrice !== undefined
+      ? options.offerLastAlertedPrice
+      : deal.last_alerted_price;
+
+  if (lastAlertedAt) {
+    const lastMs = Date.parse(lastAlertedAt);
     if (Number.isFinite(lastMs)) {
       const elapsedHours = (now.getTime() - lastMs) / 3_600_000;
-      const lastPrice = deal.last_alerted_price;
-      const deeperDrop =
-        lastPrice !== null && Number.isFinite(lastPrice) && lastPrice > 0 && newPrice <= lastPrice * 0.95;
+      const majorSwing =
+        lastAlertedPrice !== null &&
+        Number.isFinite(lastAlertedPrice) &&
+        lastAlertedPrice > 0 &&
+        Math.abs(newPrice - lastAlertedPrice) / lastAlertedPrice >= 0.05;
 
-      if (elapsedHours < cooldownHours && !deeperDrop) {
+      if (elapsedHours < cooldownHours && !majorSwing) {
         return {
           shouldAlert: false,
           reason: "cooldown_active",
+          direction: hasRealIncrease ? "up" : hasRealDrop ? "down" : "none",
           previousPrice: baseline,
           newPrice,
           targetPrice: deal.target_price,
-          dropPct: Math.max(dropPct, officialDiscountPct),
+          dropPct: hasRealIncrease ? increasePct : Math.max(dropPct, officialDiscountPct),
         };
       }
     }
   }
 
-  const alertType: Exclude<PriceAlertType, "test"> = targetReached
-    ? "target_reached"
-    : significantDrop
-    ? "price_drop"
-    : "official_promo";
+  let alertType: Exclude<PriceAlertType, "test">;
+  if (targetReached && !hasRealIncrease) {
+    alertType = "target_reached";
+  } else if (hasRealDrop && dropPct >= 10) {
+    alertType = "price_drop";
+  } else if (
+    officialPromo &&
+    !hasRealIncrease &&
+    (lastAlertedPrice === null || newPrice < lastAlertedPrice)
+  ) {
+    alertType = "official_promo";
+  } else if (hasRealDrop) {
+    alertType = "price_drop";
+  } else if (hasRealIncrease) {
+    alertType = "price_increase";
+  } else if (targetReached) {
+    alertType = "target_reached";
+  } else {
+    alertType = "official_promo";
+  }
+
+  const direction: "down" | "up" | "none" =
+    alertType === "price_increase"
+      ? "up"
+      : alertType === "price_drop" || alertType === "official_promo" || (targetReached && dropPct > 0)
+      ? "down"
+      : "none";
+
   return {
     shouldAlert: true,
     reason: alertType,
     alertType,
+    direction,
     previousPrice: alertType === "official_promo" && origPrice ? origPrice : baseline,
     newPrice,
     targetPrice: deal.target_price,
-    dropPct: alertType === "official_promo" ? officialDiscountPct : dropPct,
+    dropPct:
+      alertType === "official_promo"
+        ? officialDiscountPct
+        : alertType === "price_increase"
+        ? increasePct
+        : dropPct,
   };
 }
 
@@ -172,21 +242,42 @@ export async function sendWebhookNotification(
   }
 
   const webhookKind = detectWebhookKind(trimmed);
+  const isIncrease = payload.alertType === "price_increase";
+  const pctMag = Math.abs(Math.round(Number(payload.dropPct || 0)));
+  const priceDiff =
+    payload.previousPrice !== null && payload.previousPrice > 0
+      ? payload.newPrice - payload.previousPrice
+      : null;
+  const diffBrl =
+    priceDiff !== null && Math.abs(priceDiff) >= 0.01
+      ? `${priceDiff > 0 ? "+" : "-"}${formatBrl(Math.abs(priceDiff))}`
+      : null;
+
   const badgeTitle =
     payload.alertType === "target_reached"
       ? "Preço-alvo atingido"
       : payload.alertType === "price_drop"
-      ? `Queda de ${payload.dropPct}% detectada`
+      ? pctMag > 0
+        ? `Queda de preço (-${pctMag}%)`
+        : "Queda de preço detectada"
+      : payload.alertType === "price_increase"
+      ? pctMag > 0
+        ? `Alta de preço (+${pctMag}%)`
+        : "Alta de preço detectada"
       : payload.alertType === "official_promo"
-      ? `Oferta oficial (-${payload.dropPct}% OFF)`
+      ? `Oferta oficial (-${pctMag}% OFF)`
       : "Teste de Webhook — MyCost Monitor";
+
+  const variationLabel = isIncrease
+    ? `${pctMag > 0 ? `+${pctMag}%` : ""}${diffBrl ? `${pctMag > 0 ? " " : ""}(${diffBrl})` : ""}`
+    : `${pctMag > 0 ? `-${pctMag}%` : ""}${diffBrl ? `${pctMag > 0 ? " " : ""}(${diffBrl})` : ""}`;
 
   const summaryLines = [
     `[${badgeTitle}] ${payload.productName}`,
     `Preço atual: ${formatBrl(payload.newPrice)} (${payload.platform})`,
     payload.previousPrice ? `Referência anterior: ${formatBrl(payload.previousPrice)}` : null,
     payload.targetPrice ? `Preço-alvo: ${formatBrl(payload.targetPrice)}` : null,
-    payload.dropPct > 0 ? `Variação: -${payload.dropPct}%` : null,
+    variationLabel ? `Variação: ${variationLabel}` : null,
     payload.url ? `Link: ${payload.url}` : null,
   ].filter(Boolean);
 
@@ -201,6 +292,8 @@ export async function sendWebhookNotification(
         ? 0x10b981
         : payload.alertType === "price_drop"
         ? 0x8b5cf6
+        : payload.alertType === "price_increase"
+        ? 0xef4444
         : payload.alertType === "official_promo"
         ? 0xf59e0b
         : 0x3b82f6;
@@ -220,8 +313,8 @@ export async function sendWebhookNotification(
             ...(payload.previousPrice
               ? [{ name: "Anterior", value: formatBrl(payload.previousPrice), inline: true }]
               : []),
-            ...(payload.dropPct > 0
-              ? [{ name: "Queda", value: `-${payload.dropPct}%`, inline: true }]
+            ...(variationLabel
+              ? [{ name: isIncrease ? "Alta" : "Queda", value: variationLabel, inline: true }]
               : []),
           ],
           footer: { text: "mycost · Cloudflare Worker Cron + Apify" },
@@ -243,6 +336,7 @@ export async function sendWebhookNotification(
       event: "mycost.price_alert",
       text: plainText,
       alert_type: payload.alertType,
+      direction: isIncrease ? "up" : "down",
       product_name: payload.productName,
       category: payload.category || null,
       platform: payload.platform,
@@ -336,6 +430,11 @@ export async function recordAndDispatchAlert(
          SET last_alerted_at = ?, last_alerted_price = ?, updated_at = ?
          WHERE id = ?`
       ).bind(nowIso, evaluation.newPrice, nowIso, deal.id),
+      env.DB.prepare(
+        `UPDATE product_offers
+         SET last_alerted_at = ?, last_alerted_price = ?
+         WHERE id = ?`
+      ).bind(nowIso, evaluation.newPrice, offer.id),
     ]);
   } catch (err) {
     logError("price_alert_persist_failed", err, { productId: deal.id, offerId: offer.id });
@@ -343,7 +442,10 @@ export async function recordAndDispatchAlert(
 
   logInfo("price_alert_triggered", {
     productId: deal.id,
+    offerId: offer.id,
     alertType,
+    direction: evaluation.direction,
+    previousPrice: evaluation.previousPrice,
     newPrice: evaluation.newPrice,
     delivered: dispatch.delivered,
     webhookKind: dispatch.webhookKind,

@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "prelint": "[ -d node_modules/.bin ] || bun install || npm install",
     "lint": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "node --test --experimental-strip-types tests/worker.test.mjs",
     "worker:dev": "wrangler dev",
     "worker:deploy": "wrangler deploy",
     "worker:deploy:sentry": "RELEASE=\"${SENTRY_RELEASE:-$(sentry release propose-version)}\" && npm run build && wrangler deploy --outdir .wrangler/sentry-dist --upload-source-maps --var \"SENTRY_RELEASE:${RELEASE}\" && sentry sourcemap upload cost-12/mycost-worker .wrangler/sentry-dist --release \"${RELEASE}\"",

@@ -2118,6 +2118,11 @@ html:not(.motion-on) .btn-primary:hover::before {
   color: var(--paper);
 }
 
+.deal-chip-up {
+  background-color: #DC2626;
+  color: var(--paper);
+}
+
 .deal-price-old,
 .deal-offer-old {
   text-decoration: line-through;
@@ -3405,6 +3410,12 @@ html[data-theme="liquid"] .deal-chip-promo {
   color: #FED7AA;
 }
 
+html[data-theme="liquid"] .deal-chip-up {
+  border-color: rgba(248, 113, 113, 0.58);
+  background: rgba(239, 68, 68, 0.22);
+  color: #FECACA;
+}
+
 html[data-theme="liquid"] .deal-coupon-pill {
   border-radius: 4px;
   border-color: rgba(0, 240, 255, 0.45);
@@ -3960,10 +3971,11 @@ const I18N = {
       exportJsonBtn: "Exportar JSON",
       exportedOk: (n) => `Snapshot JSON exportado (${n} produtos).`,
       autoTrackBadge: "Cron ativo",
-      autoTrackLabel: "Monitoramento automático (Cron diário Apify + alerta Webhook)",
+      autoTrackLabel: "Monitoramento automático (Cron 3x/dia + alerta Webhook em alta/queda)",
       alertOnBtn: "🔔 Alerta ativo",
       alertOffBtn: "🔕 Ativar alerta",
       trackedFilter: "Monitorados (Cron)",
+      promoOnlyFilter: "Oferta oficial (-%)",
       sortLabel: "Ordenar achados",
       sortOptions: {
         recent: "Ordenar: Mais recentes",
@@ -4245,10 +4257,11 @@ const I18N = {
       exportJsonBtn: "Export JSON",
       exportedOk: (n) => `JSON snapshot exported (${n} products).`,
       autoTrackBadge: "Auto-track",
-      autoTrackLabel: "Auto-track (Daily Apify Cron + Webhook alert)",
+      autoTrackLabel: "Auto-track (3x/day Cron + Webhook alert on price up/down)",
       alertOnBtn: "🔔 Alert on",
       alertOffBtn: "🔕 Enable alert",
       trackedFilter: "Tracked (Cron)",
+      promoOnlyFilter: "Official promo (-%)",
       sortLabel: "Sort deals",
       sortOptions: {
         recent: "Sort: Newest",
@@ -4891,6 +4904,7 @@ const APP = (() => {
     dealsCond: "all",
     dealsStatus: "all",
     dealsTrackedOnly: false,
+    dealsPromoOnly: false,
     dealsSort: "recent",
     dealsQuery: "",
     dealsFormOpen: false,
@@ -7778,7 +7792,7 @@ const APP = (() => {
       kicker: "Cloudflare Worker Cron + Webhook",
       title: "Histórico de alertas de preço",
       bodyHtml: `<p class="t-small t-muted">Carregando alertas do Cloudflare D1...</p>`,
-      footHtml: `<span class="t-micro t-muted">Cron diário: 09:00 BRT (12:00 UTC) · opt-in via auto_track</span>`
+      footHtml: `<span class="t-micro t-muted">Cron 3x/dia: 08h, 14h e 20h BRT · opt-in via auto_track</span>`
     });
 
     try {
@@ -7791,11 +7805,14 @@ const APP = (() => {
       const listHtml = alerts.length === 0
         ? `<div class="empty-state"><p class="t-small">Nenhum alerta disparado ainda. Marque produtos prioritários com <strong>Monitoramento automático</strong> ou execute <strong>Checar Cron</strong>.</p></div>`
         : `<div class="alert-log-list">${alerts.map(a => {
+            const pctVal = Math.abs(Math.round(Number(a.drop_pct || 0)));
             const typeBadge = a.alert_type === "target_reached"
               ? `<span class="deal-chip deal-chip-target">Preço-alvo</span>`
               : a.alert_type === "official_promo"
-              ? `<span class="deal-chip deal-chip-promo">Oferta -${Math.round(Number(a.drop_pct || 0))}%</span>`
-              : `<span class="deal-chip deal-chip-save">-${Math.round(Number(a.drop_pct || 0))}%</span>`;
+              ? `<span class="deal-chip deal-chip-promo">Oferta -${pctVal}%</span>`
+              : a.alert_type === "price_increase"
+              ? `<span class="deal-chip deal-chip-up">${pctVal > 0 ? `Alta +${pctVal}%` : "Alta"}</span>`
+              : `<span class="deal-chip deal-chip-save">${pctVal > 0 ? `Queda -${pctVal}%` : "Queda"}</span>`;
             const deliveryBadge = a.delivered
               ? `<span class="deal-chip deal-chip-save">Webhook ✓</span>`
               : `<span class="deal-chip deal-chip-near" title="${esc(a.delivery_error || "")}">Sem envio</span>`;
@@ -7835,7 +7852,7 @@ const APP = (() => {
           ${listHtml}
         `,
         footHtml: `
-          <span class="t-micro t-mono t-muted">Cron: 0 12 * * * (UTC) · deduplicação ${cooldownHours}h</span>
+          <span class="t-micro t-mono t-muted">Cron: 0 11,17,23 * * * (UTC) · cooldown ${cooldownHours}h/oferta</span>
           <button type="button" class="btn-primary btn-sm t-micro" id="alerts-run-cron-now-btn"><span>Checar Cron agora</span></button>
         `
       });
@@ -7977,10 +7994,17 @@ const APP = (() => {
     statusWrap.innerHTML = [
       `<button type="button" class="filter-btn t-micro" data-deal-status="all" aria-pressed="${state.dealsStatus === "all"}">${esc(t.allStatus)}</button>`,
       ...["promocao", "pesquisando", "comprado"].map(st => `<button type="button" class="filter-btn t-micro" data-deal-status="${st}" aria-pressed="${state.dealsStatus === st}">${esc(t.statuses[st])}</button>`),
+      `<button type="button" class="filter-btn t-micro" data-deal-promo="1" aria-pressed="${state.dealsPromoOnly ? "true" : "false"}">${esc(t.promoOnlyFilter)}</button>`,
       `<button type="button" class="filter-btn t-micro" data-deal-tracked="1" aria-pressed="${state.dealsTrackedOnly ? "true" : "false"}">${esc(t.trackedFilter)}</button>`
     ].join("");
 
     statusWrap.addEventListener("click", e => {
+      const promoBtn = e.target.closest("button[data-deal-promo]");
+      if (promoBtn) {
+        state.dealsPromoOnly = !state.dealsPromoOnly;
+        renderDeals();
+        return;
+      }
       const trackedBtn = e.target.closest("button[data-deal-tracked]");
       if (trackedBtn) {
         state.dealsTrackedOnly = !state.dealsTrackedOnly;
@@ -8698,9 +8722,15 @@ const APP = (() => {
           openDealComparisonDialog(dealId);
           const msgAfter = document.getElementById("modal-sync-msg");
           if (msgAfter) {
-            const alertNote = res.alerts_triggered ? ` · ${res.alerts_triggered} alerta(s) disparado(s)` : "";
-            const imgNote = res.image_backfilled ? " · foto preenchida via Apify" : "";
-            msgAfter.textContent = `Apify concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s)${alertNote}${imgNote}.`;
+            const reasons = Array.isArray(res.alert_reasons) ? res.alert_reasons : [];
+            const hadCooldown = reasons.some(r => r.reason === "cooldown_active");
+            const alertNote = res.alerts_triggered
+              ? ` · ${res.alerts_triggered} alerta(s) disparado(s) (${res.alerts_delivered || 0} Webhook)`
+              : hadCooldown
+              ? " · cooldown ativo nas ofertas checadas"
+              : " · sem variação relevante de preço";
+            const imgNote = res.image_backfilled ? " · foto preenchida" : "";
+            msgAfter.textContent = `Checagem concluída: ${res.updated_offers}/${res.checked_offers} oferta(s) atualizada(s)${alertNote}${imgNote}.`;
           }
         } catch (err) {
           if (modalMsg) modalMsg.textContent = `Falha ao atualizar via Apify: ${err.message}`;
@@ -8789,7 +8819,7 @@ const APP = (() => {
         if (state.dealsApiAvailable && getDealAdminSecret()) {
           if (modalMsg) modalMsg.textContent = "Gravando nova oferta no D1...";
           try {
-            await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}/offers`, {
+            const offerRes = await adminApiRequest(`/api/admin/products/${encodeURIComponent(deal.id)}/offers`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -8807,6 +8837,10 @@ const APP = (() => {
             });
             await reloadDealsFromWorker(true);
             openDealComparisonDialog(dealId);
+            const msgAfter = document.getElementById("modal-sync-msg");
+            if (msgAfter && offerRes?.alert?.triggered) {
+              msgAfter.textContent = `Oferta salva · alerta enviado ao Webhook (${offerRes.alert.type || "alerta"}).`;
+            }
             return;
           } catch (err) {
             if (modalMsg) modalMsg.textContent = `Erro ao salvar oferta no D1: ${err.message}`;
@@ -8919,14 +8953,27 @@ const APP = (() => {
     const q = normText(state.dealsQuery.trim());
     const isAdmin = state.dealsAdminUnlocked;
 
-    document.querySelectorAll("#deals-cat-filters button[data-deal-cat]").forEach(btn => {
-      btn.setAttribute("aria-pressed", btn.dataset.dealCat === state.dealsCat ? "true" : "false");
-    });
+    const catWrap = document.getElementById("deals-cat-filters");
+    if (catWrap) {
+      const catCounts = new Map();
+      state.deals.forEach(d => catCounts.set(d.category, (catCounts.get(d.category) || 0) + 1));
+      const visibleCats = t.categories.filter(c => isAdmin || state.dealsCat === c || (catCounts.get(c) || 0) > 0);
+      catWrap.innerHTML = [
+        `<button type="button" class="filter-btn t-micro" data-deal-cat="all" aria-pressed="${state.dealsCat === "all" ? "true" : "false"}">${esc(t.allCats)} (${state.deals.length})</button>`,
+        ...visibleCats.map(c => {
+          const cnt = catCounts.get(c) || 0;
+          return `<button type="button" class="filter-btn t-micro" data-deal-cat="${esc(c)}" aria-pressed="${state.dealsCat === c ? "true" : "false"}">${esc(c)}${cnt > 0 ? ` (${cnt})` : ""}</button>`;
+        })
+      ].join("");
+    }
     document.querySelectorAll("#deals-cond-filters button[data-deal-cond]").forEach(btn => {
       btn.setAttribute("aria-pressed", btn.dataset.dealCond === state.dealsCond ? "true" : "false");
     });
     document.querySelectorAll("#deals-status-filters button[data-deal-status]").forEach(btn => {
       btn.setAttribute("aria-pressed", btn.dataset.dealStatus === state.dealsStatus ? "true" : "false");
+    });
+    document.querySelectorAll("#deals-status-filters button[data-deal-promo]").forEach(btn => {
+      btn.setAttribute("aria-pressed", state.dealsPromoOnly ? "true" : "false");
     });
     document.querySelectorAll("#deals-status-filters button[data-deal-tracked]").forEach(btn => {
       btn.setAttribute("aria-pressed", state.dealsTrackedOnly ? "true" : "false");
@@ -8936,12 +8983,13 @@ const APP = (() => {
       if (state.dealsCat !== "all" && d.category !== state.dealsCat) return false;
       if (state.dealsStatus !== "all" && d.status !== state.dealsStatus) return false;
       if (state.dealsTrackedOnly && !d.autoTrack) return false;
+      if (state.dealsPromoOnly && !(computeDealStats(d).officialDiscountPct > 0)) return false;
       if (state.dealsCond !== "all") {
         const hasCond = (d.offers || []).some(o => o.condition === state.dealsCond);
         if (!hasCond) return false;
       }
       if (!q) return true;
-      const offerHay = (d.offers || []).map(o => `${o.platform} ${o.label || ""}`).join(" ");
+      const offerHay = (d.offers || []).map(o => `${o.platform} ${o.label || ""} ${o.shippingInfo || ""} ${o.paymentInfo || ""}`).join(" ");
       return normText([d.name, d.category, d.specs, d.pros, d.cons, d.verdict, offerHay].join(" ")).includes(q);
     });
 
@@ -8956,7 +9004,12 @@ const APP = (() => {
       };
       sorted.sort((a, b) => gapScore(a) - gapScore(b));
     } else if (state.dealsSort === "savings_desc") {
-      sorted.sort((a, b) => computeDealStats(b).savePct - computeDealStats(a).savePct);
+      sorted.sort((a, b) => {
+        const sa = computeDealStats(a);
+        const sb = computeDealStats(b);
+        const bestDiff = Math.max(sb.savePct, sb.officialDiscountPct) - Math.max(sa.savePct, sa.officialDiscountPct);
+        return bestDiff !== 0 ? bestDiff : sb.officialDiscountPct - sa.officialDiscountPct;
+      });
     }
 
     document.getElementById("deals-count").textContent = t.countLabel(sorted.length, state.deals.length);
@@ -9025,6 +9078,14 @@ const APP = (() => {
               ${stats.offers.slice(0, 3).map((o, idx) => {
                 let locBadge = "";
                 if (o.location && !(o.label || "").includes(o.location)) locBadge = ` · ${o.location}`;
+                const subParts = [];
+                [o.label, o.shippingInfo, o.paymentInfo].forEach(part => {
+                  const clean = (part || "").trim();
+                  if (clean && !subParts.some(existing => existing.toLowerCase().includes(clean.toLowerCase()))) {
+                    subParts.push(clean);
+                  }
+                });
+                const subLine = subParts.join(" · ");
                 return `
                 <a class="deal-offer-row ${idx === 0 ? "is-best" : ""}" href="${esc(safeUrl(o.url) || offerHref)}" target="_blank" rel="noopener noreferrer">
                   <div class="deal-offer-left">
@@ -9033,7 +9094,7 @@ const APP = (() => {
                       <span class="t-muted">· ${esc(t.conditions[o.condition] || o.condition)}${esc(locBadge)}</span>
                       ${o.couponCode ? `<span class="deal-coupon-pill t-mono">${esc(o.couponCode)}</span>` : ""}
                     </span>
-                    ${o.label ? `<span class="deal-offer-sub">${esc(o.label)}</span>` : ""}
+                    ${subLine ? `<span class="deal-offer-sub">${esc(subLine)}</span>` : ""}
                   </div>
                   <span class="deal-offer-price t-mono t-micro">${o.originalPrice ? `<del class="deal-offer-old">${esc(formatBrl(o.originalPrice))}</del>` : ""}${esc(formatBrl(o.price))} ↗</span>
                 </a>

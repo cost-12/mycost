@@ -34,13 +34,14 @@
     }
   ],
   "triggers": {
-    "crons": ["0 12 * * *"]
+    "crons": ["0 11,17,23 * * *"]
   },
   "vars": {
     "ALLOWED_ORIGIN": "https://mycost.apps-6a2.workers.dev,http://localhost:3000,http://127.0.0.1:8787",
     "PUBLIC_DEALS_CACHE_TTL": "300",
     "ALERT_COOLDOWN_HOURS": "24",
     "SENTRY_DSN": "https://f9fb3dc8c52cd066d3777079e91678b6@o4512691627819008.ingest.us.sentry.io/4512691645906944",
+    "SENTRY_FRONTEND_DSN": "https://011e813455d4af8d851c09d6f6ed1bf2@o4512691627819008.ingest.us.sentry.io/4512691646038016",
     "SENTRY_ENVIRONMENT": "production",
     "SENTRY_TRACES_SAMPLE_RATE": "0.1"
   }

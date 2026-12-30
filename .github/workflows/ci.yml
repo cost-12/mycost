@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck (app + worker)
+        run: npm run lint
+
+      - name: Run Worker & inline script tests
+        run: npm test
+
+      - name: Build production frontend bundle
+        run: npm run build
+
+      - name: Verify built inline scripts
+        run: |
+          node -e '
+            const fs = require("fs");
+            const vm = require("vm");
+            const html = fs.readFileSync("dist/index.html", "utf8");
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+              .map((m) => m[1])
+              .filter((c) => c.trim().length > 0);
+            if (scripts.length < 2) throw new Error("Expected >=2 inline scripts in dist/index.html");
+            scripts.forEach((code, idx) => new vm.Script(code, { filename: `dist/index.html#script${idx}` }));
+            console.log(`OK dist/index.html: ${scripts.length} inline scripts valid`);
+          '
+
+      - name: Validate Cloudflare D1 SQLite migrations chain
+        run: |
+          sqlite3 :memory: <<'SQL'
+          PRAGMA foreign_keys = ON;
+          .read migrations/0001_curated_deals.sql
+          .read migrations/0002_auto_track_alerts.sql
+          .read migrations/0003_new_products_expansion.sql
+          .read migrations/0004_bidirectional_price_alerts.sql
+          PRAGMA foreign_key_check;
+          SQL
