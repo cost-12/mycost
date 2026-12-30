@@ -49,6 +49,7 @@ import {
   isValidCategory,
   isValidConditionScope,
   isValidOfferCondition,
+  isValidShippingType,
   isValidStatus,
   type CreateOfferInput,
   type CreateProductInput,
@@ -244,6 +245,13 @@ async function refreshProductOffersViaApify(
             ...(meta.original_price !== undefined ? { original_price: meta.original_price } : {}),
             ...(meta.shipping_info ? { shipping_info: meta.shipping_info } : {}),
             ...(meta.payment_info ? { payment_info: meta.payment_info } : {}),
+            ...(meta.pix_price !== undefined && meta.pix_price !== null ? { pix_price: meta.pix_price } : {}),
+            ...(meta.installment_price !== undefined && meta.installment_price !== null ? { installment_price: meta.installment_price } : {}),
+            ...(meta.installment_count !== undefined && meta.installment_count !== null ? { installment_count: meta.installment_count } : {}),
+            ...(meta.installment_interest_free !== undefined && meta.installment_interest_free !== null ? { installment_interest_free: meta.installment_interest_free } : {}),
+            ...(meta.shipping_type ? { shipping_type: meta.shipping_type } : {}),
+            ...(meta.shipping_cost !== undefined && meta.shipping_cost !== null ? { shipping_cost: meta.shipping_cost } : {}),
+            ...(meta.pickup_available ? { pickup_available: true } : {}),
             snapshot_note: `Atualizado via ${providerNote} (${offer.platform})`,
           },
           env
@@ -670,7 +678,7 @@ const workerHandler: WorkerExportedHandler<Env> = {
           let metadata = await parsePublicLinkMetadata(body.url);
           const shouldTryApify =
             Boolean(env.APIFY_API_TOKEN?.trim()) &&
-            (body.use_apify === true || metadata.price === null);
+            (body.use_apify === true || metadata.price === null || metadata.image_url === null);
 
           if (shouldTryApify) {
             try {
@@ -818,6 +826,27 @@ const workerHandler: WorkerExportedHandler<Env> = {
             return errorResponse("Status inválido.", 400, corsHeaders);
           }
 
+          let resolvedImageUrl = body.image_url?.trim() || undefined;
+          const firstOfferUrl = body.offers?.[0]?.url?.trim();
+          if (!resolvedImageUrl && firstOfferUrl) {
+            try {
+              const quickMeta = await parsePublicLinkMetadata(firstOfferUrl);
+              if (quickMeta.image_url) {
+                resolvedImageUrl = quickMeta.image_url;
+              } else if (
+                env.APIFY_API_TOKEN?.trim() &&
+                isApifySupportedPlatform(quickMeta.platform)
+              ) {
+                const apifyMeta = await extractSingleUrlViaApify(firstOfferUrl, env, { timeoutSecs: 18 });
+                if (apifyMeta?.image_url) {
+                  resolvedImageUrl = apifyMeta.image_url;
+                }
+              }
+            } catch (imgErr) {
+              logError("product_create_image_backfill_failed", imgErr, { url: firstOfferUrl });
+            }
+          }
+
           const created = await createCuratedProduct(
             {
               name: body.name,
@@ -829,7 +858,7 @@ const workerHandler: WorkerExportedHandler<Env> = {
               pros: body.pros,
               cons: body.cons,
               verdict: body.verdict,
-              image_url: body.image_url,
+              image_url: resolvedImageUrl,
               is_featured: body.is_featured,
               auto_track: body.auto_track === true,
               offers: body.offers,
@@ -903,6 +932,9 @@ const workerHandler: WorkerExportedHandler<Env> = {
           if (body.recorded_at !== undefined && !isIsoDate(body.recorded_at)) {
             return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
           }
+          if (body.shipping_type !== undefined && body.shipping_type !== null && !isValidShippingType(body.shipping_type)) {
+            return errorResponse("shipping_type inválido (use free, full_prime, paid, pickup ou varies).", 400, corsHeaders);
+          }
 
           const parentBefore = await getCuratedDealById(productId, env);
           if (!parentBefore) {
@@ -922,6 +954,19 @@ const workerHandler: WorkerExportedHandler<Env> = {
               location: body.location,
               coupon_code: body.coupon_code,
               payment_info: body.payment_info,
+              pix_price: body.pix_price ? Number(body.pix_price) : null,
+              installment_price: body.installment_price ? Number(body.installment_price) : null,
+              installment_count: body.installment_count ? Math.round(Number(body.installment_count)) : null,
+              installment_interest_free:
+                typeof body.installment_interest_free === "boolean"
+                  ? body.installment_interest_free
+                  : null,
+              shipping_type: body.shipping_type ?? null,
+              shipping_cost:
+                body.shipping_cost !== undefined && body.shipping_cost !== null
+                  ? Number(body.shipping_cost)
+                  : null,
+              pickup_available: body.pickup_available === true,
               recorded_at: body.recorded_at,
             },
             env,
@@ -975,6 +1020,17 @@ const workerHandler: WorkerExportedHandler<Env> = {
             }
             if (body.recorded_at !== undefined && !isIsoDate(body.recorded_at)) {
               return errorResponse("recorded_at deve seguir YYYY-MM-DD.", 400, corsHeaders);
+            }
+            if (
+              body.shipping_type !== undefined &&
+              body.shipping_type !== null &&
+              !isValidShippingType(body.shipping_type)
+            ) {
+              return errorResponse(
+                "shipping_type inválido (use free, full_prime, paid, pickup ou varies).",
+                400,
+                corsHeaders
+              );
             }
 
             const existingOffer = await env.DB.prepare(

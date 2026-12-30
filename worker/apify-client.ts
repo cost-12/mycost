@@ -6,7 +6,7 @@ import {
   upgradeMarketplaceImageUrl,
 } from "./link-parser.ts";
 import { logError, logInfo } from "./security.ts";
-import type { OfferCondition, ParsedLinkMetadata } from "./types.ts";
+import type { OfferCondition, ParsedLinkMetadata, ShippingType } from "./types.ts";
 
 const APIFY_API_BASE = "https://api.apify.com/v2";
 
@@ -31,6 +31,13 @@ export interface ApifySearchCandidate {
   location: string | null;
   shipping_info: string | null;
   payment_info: string | null;
+  pix_price: number | null;
+  installment_price: number | null;
+  installment_count: number | null;
+  installment_interest_free: boolean | null;
+  shipping_type: ShippingType | null;
+  shipping_cost: number | null;
+  pickup_available: boolean;
 }
 
 export interface ApifyMultiSearchInput {
@@ -102,7 +109,8 @@ async function runApifyActorSync(
  */
 export async function extractSingleUrlViaApify(
   rawUrl: string,
-  env: Env
+  env: Env,
+  options: { timeoutSecs?: number } = {}
 ): Promise<ParsedLinkMetadata | null> {
   if (!env.APIFY_API_TOKEN?.trim()) return null;
 
@@ -133,14 +141,23 @@ export async function extractSingleUrlViaApify(
         enrichDetails: false,
       };
       break;
-    case "Amazon":
-      actorInput = {
-        startUrls: [{ url: urlStr }],
-        domain: "amazon.com.br",
-        maxItems: 1,
-        scrapeDetails: true,
-      };
+    case "Amazon": {
+      const asinMatch = urlObj.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+      actorInput = asinMatch
+        ? {
+            asins: [asinMatch[1].toUpperCase()],
+            domain: "amazon.com.br",
+            maxItems: 1,
+            scrapeDetails: false,
+          }
+        : {
+            startUrls: [{ url: urlStr }],
+            domain: "amazon.com.br",
+            maxItems: 1,
+            scrapeDetails: true,
+          };
       break;
+    }
     case "Shopee":
       actorInput = {
         mode: "auto",
@@ -153,7 +170,10 @@ export async function extractSingleUrlViaApify(
   }
 
   logInfo("apify_extract_url_started", { platform, actorSlug });
-  const rows = await runApifyActorSync(actorSlug, actorInput, env, { timeoutSecs: 38, maxItems: 1 });
+  const rows = await runApifyActorSync(actorSlug, actorInput, env, {
+    timeoutSecs: options.timeoutSecs ?? 38,
+    maxItems: 1,
+  });
   const first = rows[0];
   if (!first) return null;
 
@@ -170,6 +190,13 @@ export async function extractSingleUrlViaApify(
     original_price: normalized.original_price,
     shipping_info: normalized.shipping_info,
     payment_info: normalized.payment_info,
+    pix_price: normalized.pix_price,
+    installment_price: normalized.installment_price,
+    installment_count: normalized.installment_count,
+    installment_interest_free: normalized.installment_interest_free,
+    shipping_type: normalized.shipping_type,
+    shipping_cost: normalized.shipping_cost,
+    pickup_available: normalized.pickup_available,
     fetched_metadata: true,
     note: `Extraído via Apify (${actorSlug}). Confira os dados antes de salvar.`,
   };
@@ -310,6 +337,8 @@ export function normalizeActorRow(
   const location = pickLocation(row) || inferredLoc;
   const shippingInfo = pickShipping(row);
   const paymentInfo = pickPaymentInfo(row, price);
+  const structuredShipping = extractStructuredShipping(row, shippingInfo);
+  const structuredPayment = extractStructuredPayment(row, price);
   const condition = detectNormalizedCondition(row, fallbackCondition);
 
   return {
@@ -323,6 +352,13 @@ export function normalizeActorRow(
     location,
     shipping_info: shippingInfo,
     payment_info: paymentInfo,
+    pix_price: structuredPayment.pix_price,
+    installment_price: structuredPayment.installment_price,
+    installment_count: structuredPayment.installment_count,
+    installment_interest_free: structuredPayment.installment_interest_free,
+    shipping_type: structuredShipping.shipping_type,
+    shipping_cost: structuredShipping.shipping_cost,
+    pickup_available: structuredShipping.pickup_available,
   };
 }
 
@@ -380,16 +416,20 @@ export function parseLooseBrlPrice(raw: string): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-function pickImage(row: Record<string, unknown>): string | null {
+export function pickImage(row: Record<string, unknown>): string | null {
   const direct = pickString(row, ["thumbnail", "image", "imageUrl", "thumbnailImage", "mainImage"]);
   if (direct) return direct.replace(/^http:\/\//i, "https://");
-  const images = row.images;
-  if (Array.isArray(images) && images.length > 0) {
-    const first = images[0];
-    if (typeof first === "string") return first.replace(/^http:\/\//i, "https://");
-    if (first && typeof first === "object") {
-      const url = pickString(first as Record<string, unknown>, ["url", "secure_url", "original"]);
-      if (url) return url.replace(/^http:\/\//i, "https://");
+  for (const arrayKey of ["highResolutionImages", "images", "galleryThumbnails", "pictures"]) {
+    const arr = row[arrayKey];
+    if (Array.isArray(arr) && arr.length > 0) {
+      const first = arr[0];
+      if (typeof first === "string" && first.trim()) {
+        return first.trim().replace(/^http:\/\//i, "https://");
+      }
+      if (first && typeof first === "object") {
+        const url = pickString(first as Record<string, unknown>, ["url", "secure_url", "original", "src"]);
+        if (url) return url.replace(/^http:\/\//i, "https://");
+      }
     }
   }
   return null;
@@ -487,6 +527,120 @@ export function pickPaymentInfo(row: Record<string, unknown>, currentPrice: numb
     }
   }
   return null;
+}
+
+export function extractStructuredShipping(
+  row: Record<string, unknown>,
+  shippingText: string | null = null
+): {
+  shipping_type: ShippingType | null;
+  shipping_cost: number | null;
+  pickup_available: boolean;
+} {
+  const rawDelivery = pickString(row, ["delivery", "shippingText", "deliveryInfo"]) || shippingText || "";
+  const combinedLower = `${rawDelivery} ${shippingText || ""}`.toLowerCase();
+  const pickupAvailable =
+    row.storePickup === true ||
+    row.pickupAvailable === true ||
+    /retir(?:ar|e|ada)|ag[êe]ncia|ponto de coleta|retira/i.test(combinedLower);
+
+  const isFull =
+    row.isFull === true ||
+    row.full === true ||
+    row.fulfillment === "full" ||
+    (typeof row.logisticType === "string" && row.logisticType.toLowerCase() === "fulfillment") ||
+    (row.shipping !== null &&
+      typeof row.shipping === "object" &&
+      (row.shipping as Record<string, unknown>).logistic_type === "fulfillment");
+
+  const isFree =
+    row.freeShipping === true ||
+    row.isFreeShipping === true ||
+    row.isPrime === true ||
+    (row.shipping !== null &&
+      typeof row.shipping === "object" &&
+      ((row.shipping as Record<string, unknown>).free_shipping === true ||
+        (row.shipping as Record<string, unknown>).free === true)) ||
+    /frete\s+gr[áa]tis|entrega\s+gr[áa]tis/i.test(combinedLower);
+
+  let shippingCost: number | null = null;
+  if (row.shipping && typeof row.shipping === "object") {
+    const costRaw = Number((row.shipping as Record<string, unknown>).cost);
+    if (Number.isFinite(costRaw) && costRaw > 0) shippingCost = costRaw;
+  }
+  if (shippingCost === null && rawDelivery) {
+    const m = rawDelivery.match(/R\$\s*(\d+(?:[.,]\d{1,2})?)/i);
+    if (m && m[1]) {
+      const parsed = Number(m[1].replace(",", "."));
+      if (Number.isFinite(parsed) && parsed > 0) shippingCost = parsed;
+    }
+  }
+
+  let shippingType: ShippingType | null = null;
+  if (isFull || row.isPrime === true) {
+    shippingType = "full_prime";
+  } else if (isFree) {
+    shippingType = "free";
+  } else if (shippingCost !== null && shippingCost > 0) {
+    shippingType = "paid";
+  } else if (pickupAvailable) {
+    shippingType = "pickup";
+  }
+
+  return {
+    shipping_type: shippingType,
+    shipping_cost: shippingType === "paid" ? shippingCost : null,
+    pickup_available: pickupAvailable,
+  };
+}
+
+export function extractStructuredPayment(
+  row: Record<string, unknown>,
+  currentPrice: number | null = null
+): {
+  pix_price: number | null;
+  installment_price: number | null;
+  installment_count: number | null;
+  installment_interest_free: boolean | null;
+} {
+  let pixPrice: number | null = null;
+  const condPrice = pickPrice(row, ["conditionalPrice", "pixPrice"]);
+  const condNote = (pickString(row, ["conditionalPriceNote"]) || "").toLowerCase();
+  if (condPrice !== null && (condNote.includes("pix") || row.pixPrice !== undefined)) {
+    pixPrice = condPrice;
+  }
+
+  let installmentPrice: number | null = null;
+  let installmentCount: number | null = null;
+  let installmentInterestFree: boolean | null = null;
+
+  if (row.installments && typeof row.installments === "object") {
+    const inst = row.installments as Record<string, unknown>;
+    const qty = Math.round(Number(inst.quantity ?? inst.count ?? 0));
+    const amount = Number(inst.amount ?? 0);
+    const total = Number(inst.total ?? 0);
+    if (qty > 1) {
+      installmentCount = qty;
+      const computedTotal =
+        Number.isFinite(total) && total > 0
+          ? Number(total.toFixed(2))
+          : Number.isFinite(amount) && amount > 0
+          ? Number((amount * qty).toFixed(2))
+          : null;
+      installmentPrice = computedTotal;
+      installmentInterestFree =
+        inst.rate === 0 ||
+        inst.interestFree === true ||
+        (computedTotal !== null && currentPrice !== null && currentPrice > 0 && computedTotal <= currentPrice * 1.015);
+    }
+  }
+
+  return {
+    pix_price: pixPrice,
+    installment_price: installmentPrice,
+    installment_count: installmentCount,
+    installment_interest_free: installmentInterestFree,
+  };
 }
 
 function detectNormalizedCondition(

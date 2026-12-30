@@ -5765,20 +5765,57 @@ const APP = (() => {
                     </select>
                   </div>
                   <div class="field-group">
-                    <label class="t-micro fw-600" for="deal-link-price">${esc(t.deals.linkPriceLabel)}</label>
-                    <input class="text-input t-mono" id="deal-link-price" type="number" step="0.01" min="0" placeholder="1480">
+                    <label class="t-micro fw-600" for="deal-link-price">Preço atual (R$)</label>
+                    <input class="text-input t-mono" id="deal-link-price" type="number" step="0.01" min="0" placeholder="73.85">
                   </div>
                   <div class="field-group">
-                    <label class="t-micro fw-600" for="deal-link-orig-price">Preço riscado (opcional)</label>
-                    <input class="text-input t-mono" id="deal-link-orig-price" type="number" step="0.01" min="0" placeholder="1799">
+                    <label class="t-micro fw-600" for="deal-link-pix-price">Preço no PIX (R$)</label>
+                    <input class="text-input t-mono" id="deal-link-pix-price" type="number" step="0.01" min="0" placeholder="Opcional (à vista)">
                   </div>
                   <div class="field-group">
-                    <label class="t-micro fw-600" for="deal-link-shipping">Frete / Envio</label>
-                    <input class="text-input" id="deal-link-shipping" type="text" placeholder="Frete grátis · Full / Prime">
+                    <label class="t-micro fw-600" for="deal-link-inst-price">Total parcelado (R$)</label>
+                    <input class="text-input t-mono" id="deal-link-inst-price" type="number" step="0.01" min="0" placeholder="Ex.: 79.90">
                   </div>
                   <div class="field-group">
-                    <label class="t-micro fw-600" for="deal-link-payment">Pagamento</label>
-                    <input class="text-input" id="deal-link-payment" type="text" placeholder="PIX ou 10x s/ juros">
+                    <label class="t-micro fw-600" for="deal-link-inst-count">Parcelas</label>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <input class="text-input t-mono" id="deal-link-inst-count" type="number" step="1" min="1" max="36" placeholder="10" style="width:76px;">
+                      <label class="t-micro" style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;">
+                        <input type="checkbox" id="deal-link-inst-free" checked> s/ juros
+                      </label>
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-orig-price">Preço riscado (De R$)</label>
+                    <input class="text-input t-mono" id="deal-link-orig-price" type="number" step="0.01" min="0" placeholder="89.90">
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-ship-type">Modalidade de frete</label>
+                    <select class="select-input" id="deal-link-ship-type">
+                      <option value="">Não definido / Auto</option>
+                      <option value="free">Frete grátis</option>
+                      <option value="full_prime">Frete grátis · Full / Prime</option>
+                      <option value="paid">Frete pago</option>
+                      <option value="pickup">Retirar em loja / agência</option>
+                      <option value="varies">A calcular (CEP)</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-ship-cost">Valor do frete pago (R$)</label>
+                    <input class="text-input t-mono" id="deal-link-ship-cost" type="number" step="0.01" min="0" placeholder="Ex.: 18.90">
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-shipping">Obs. envio / loja</label>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                      <input class="text-input" id="deal-link-shipping" type="text" placeholder="Ex.: Vendido por KaBuM! / Loja oficial">
+                      <label class="t-micro" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="checkbox" id="deal-link-pickup"> Retirar em loja/agência disponível
+                      </label>
+                    </div>
+                  </div>
+                  <div class="field-group">
+                    <label class="t-micro fw-600" for="deal-link-payment">Obs. pagamento (opcional)</label>
+                    <input class="text-input" id="deal-link-payment" type="text" placeholder="Ex.: 5% cashback / Meli+">
                   </div>
                   <div class="field-group">
                     <label class="t-micro fw-600" for="deal-link-coupon">Cupom</label>
@@ -5855,8 +5892,11 @@ const APP = (() => {
                   <input class="text-input" id="deal-specs" type="text" placeholder="${esc(t.deals.specsPlaceholder)}">
                 </div>
                 <div class="field-group">
-                  <label class="t-micro fw-600" for="deal-image">URL da foto (opcional / auto Apify)</label>
-                  <input class="text-input" id="deal-image" type="url" placeholder="https://...">
+                  <label class="t-micro fw-600" for="deal-image">URL da foto (opcional — auto ao salvar/Apify)</label>
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <input class="text-input" id="deal-image" type="url" placeholder="https://..." style="flex:1;min-width:0;">
+                    <img id="deal-image-preview" class="deal-thumb" alt="Prévia" hidden style="width:44px;height:44px;flex-shrink:0;">
+                  </div>
                 </div>
                 <div class="field-group">
                   <label class="t-micro fw-600" for="deal-pros">${esc(t.deals.prosLabel)}</label>
@@ -7465,6 +7505,63 @@ const APP = (() => {
     `;
   }
 
+  function formatOfferMetaLines(o) {
+    const parts = [];
+    const addUnique = (txt) => {
+      const clean = (txt || "").trim();
+      if (!clean) return;
+      if (!parts.some(p => p.toLowerCase().includes(clean.toLowerCase()))) parts.push(clean);
+    };
+
+    // 1. Structured PIX vs Installment pricing
+    if (o.pixPrice && Number(o.pixPrice) > 0) {
+      addUnique(`PIX ${formatBrl(o.pixPrice)}`);
+    }
+    if (o.installmentCount && Number(o.installmentCount) > 1) {
+      const cnt = Math.round(Number(o.installmentCount));
+      const instTotal = o.installmentPrice && Number(o.installmentPrice) > 0 ? Number(o.installmentPrice) : null;
+      const noInt = o.installmentInterestFree === true || o.installmentInterestFree === 1;
+      if (instTotal) {
+        const perMonth = instTotal / cnt;
+        addUnique(`${cnt}x de ${formatBrl(perMonth)}${noInt ? " s/ juros" : ""} (${formatBrl(instTotal)})`);
+      } else {
+        addUnique(`${cnt}x${noInt ? " s/ juros" : ""}`);
+      }
+    } else if (o.paymentInfo) {
+      addUnique(o.paymentInfo);
+    }
+
+    // 2. Structured shipping type + paid cost (with real total) + pickup
+    const sType = o.shippingType || "";
+    const sCost = o.shippingCost !== null && o.shippingCost !== undefined && Number(o.shippingCost) > 0 ? Number(o.shippingCost) : null;
+    if (sType === "full_prime") {
+      addUnique("Frete grátis · Full/Prime");
+    } else if (sType === "free") {
+      addUnique("Frete grátis");
+    } else if (sType === "paid") {
+      if (sCost !== null) {
+        addUnique(`Frete +${formatBrl(sCost)} (Total ${formatBrl(Number(o.price || 0) + sCost)})`);
+      } else {
+        addUnique("Frete pago");
+      }
+    } else if (sType === "pickup") {
+      addUnique("Retirar em loja/agência");
+    } else if (sType === "varies") {
+      addUnique("Frete a calcular (CEP)");
+    }
+
+    if (o.pickupAvailable && sType !== "pickup") {
+      addUnique("Retira em loja/agência");
+    }
+
+    // 3. Freeform notes (only if not already represented above)
+    if (o.shippingInfo) addUnique(o.shippingInfo);
+    if (o.rawLabel) addUnique(o.rawLabel);
+    else if (o.label && parts.length === 0) addUnique(o.label);
+
+    return parts.join(" · ");
+  }
+
   function mapApiDealToLocal(d) {
     return {
       id: d.id,
@@ -7486,20 +7583,30 @@ const APP = (() => {
         if (!inferredLoc && o.url) {
           try { inferredLoc = extractLocationClient(new URL(safeUrl(o.url))); } catch {}
         }
-        return {
+        const mapped = {
           id: o.id,
           platform: o.platform,
           url: o.url,
           condition: o.condition || "used",
           price: Number(o.current_price),
           originalPrice: o.original_price && Number(o.original_price) > Number(o.current_price) ? Number(o.original_price) : null,
+          pixPrice: o.pix_price && Number(o.pix_price) > 0 ? Number(o.pix_price) : null,
+          installmentPrice: o.installment_price && Number(o.installment_price) > 0 ? Number(o.installment_price) : null,
+          installmentCount: o.installment_count && Number(o.installment_count) > 1 ? Math.round(Number(o.installment_count)) : null,
+          installmentInterestFree: o.installment_interest_free === 1 || o.installment_interest_free === true ? true : (o.installment_interest_free === 0 || o.installment_interest_free === false ? false : null),
+          shippingType: o.shipping_type || null,
+          shippingCost: o.shipping_cost !== null && o.shipping_cost !== undefined && Number(o.shipping_cost) >= 0 ? Number(o.shipping_cost) : null,
+          pickupAvailable: o.pickup_available === 1 || o.pickup_available === true,
           shippingInfo: o.shipping_info || "",
           paymentInfo: o.payment_info || "",
           couponCode: o.coupon_code || "",
           location: inferredLoc,
-          label: [o.label, o.shipping_info, o.payment_info, inferredLoc].filter(Boolean).join(" · "),
+          rawLabel: o.label || "",
+          label: "",
           recordedAt: o.recorded_at || isoDateOffset(0)
         };
+        mapped.label = formatOfferMetaLines(mapped);
+        return mapped;
       }),
       history: (d.history || []).map(h => ({
         id: h.id,
@@ -8146,6 +8253,24 @@ const APP = (() => {
     const linkHintEl = document.getElementById("deal-link-hint");
     const dealNameInput = document.getElementById("deal-name");
     const dealImageInput = document.getElementById("deal-image");
+    const dealImagePreview = document.getElementById("deal-image-preview");
+
+    function updateDealImagePreview(urlStr) {
+      if (!dealImagePreview) return;
+      const resolved = resolveThumbImage(urlStr || "");
+      if (resolved.src) {
+        dealImagePreview.src = resolved.src;
+        dealImagePreview.dataset.directSrc = resolved.direct;
+        dealImagePreview.hidden = false;
+      } else {
+        dealImagePreview.removeAttribute("src");
+        dealImagePreview.hidden = true;
+      }
+    }
+
+    if (dealImageInput) {
+      dealImageInput.addEventListener("input", () => updateDealImagePreview(dealImageInput.value.trim()));
+    }
 
     linkUrlInput.addEventListener("input", () => {
       const raw = linkUrlInput.value.trim();
@@ -8168,10 +8293,23 @@ const APP = (() => {
 
     function consumeCurrentLinkFields() {
       const rawUrl = linkUrlInput.value.trim();
-      const priceVal = Number(document.getElementById("deal-link-price").value);
+      const rawPrice = Number(document.getElementById("deal-link-price").value);
+      const pixRaw = Number((document.getElementById("deal-link-pix-price") || {}).value);
+      const instPriceRaw = Number((document.getElementById("deal-link-inst-price") || {}).value);
+      const instCountRaw = Number((document.getElementById("deal-link-inst-count") || {}).value);
+      const instFree = Boolean((document.getElementById("deal-link-inst-free") || {}).checked);
+      const pixPrice = Number.isFinite(pixRaw) && pixRaw > 0 ? pixRaw : null;
+      const installmentPrice = Number.isFinite(instPriceRaw) && instPriceRaw > 0 ? instPriceRaw : null;
+      const installmentCount = Number.isFinite(instCountRaw) && instCountRaw > 1 ? Math.round(instCountRaw) : null;
+      const priceVal = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : (pixPrice || installmentPrice || 0);
       if (!rawUrl || !Number.isFinite(priceVal) || priceVal <= 0) return null;
       const origRaw = Number((document.getElementById("deal-link-orig-price") || {}).value);
       const originalPrice = Number.isFinite(origRaw) && origRaw > priceVal ? origRaw : null;
+      const shipType = ((document.getElementById("deal-link-ship-type") || {}).value || "").trim() || null;
+      const shipCostRaw = Number((document.getElementById("deal-link-ship-cost") || {}).value);
+      const shippingCost = Number.isFinite(shipCostRaw) && shipCostRaw > 0 ? shipCostRaw : null;
+      const resolvedShipType = shipType || (shippingCost !== null ? "paid" : null);
+      const pickupAvailable = Boolean((document.getElementById("deal-link-pickup") || {}).checked);
       const shippingInfo = ((document.getElementById("deal-link-shipping") || {}).value || "").trim();
       const paymentInfo = ((document.getElementById("deal-link-payment") || {}).value || "").trim();
       const couponCode = ((document.getElementById("deal-link-coupon") || {}).value || "").trim().toUpperCase();
@@ -8180,20 +8318,29 @@ const APP = (() => {
       const condition = linkCondInput.value || detected.condition || "used";
       const recordedAt = document.getElementById("deal-link-date").value || isoDateOffset(0);
       const label = document.getElementById("deal-link-note").value.trim();
-      return {
+      const draft = {
         id: "o-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
         platform,
         url: detected.cleanUrl || canonicalizeUrlClient(rawUrl),
         condition,
         price: priceVal,
         originalPrice,
+        pixPrice,
+        installmentPrice,
+        installmentCount,
+        installmentInterestFree: installmentCount ? instFree : null,
+        shippingType: resolvedShipType,
+        shippingCost: resolvedShipType === "paid" ? shippingCost : null,
+        pickupAvailable,
         shippingInfo,
         paymentInfo,
         couponCode,
-        label: [label, shippingInfo, paymentInfo].filter(Boolean).join(" · "),
         rawLabel: label,
+        label: "",
         recordedAt
       };
+      draft.label = formatOfferMetaLines(draft);
+      return draft;
     }
 
     const checkWorkerBtn = document.getElementById("deal-check-worker-btn");
@@ -8270,13 +8417,37 @@ const APP = (() => {
           if (data.original_price && document.getElementById("deal-link-orig-price")) {
             document.getElementById("deal-link-orig-price").value = String(data.original_price);
           }
+          if (data.pix_price && document.getElementById("deal-link-pix-price")) {
+            document.getElementById("deal-link-pix-price").value = String(data.pix_price);
+          }
+          if (data.installment_price && document.getElementById("deal-link-inst-price")) {
+            document.getElementById("deal-link-inst-price").value = String(data.installment_price);
+          }
+          if (data.installment_count && document.getElementById("deal-link-inst-count")) {
+            document.getElementById("deal-link-inst-count").value = String(data.installment_count);
+          }
+          if (typeof data.installment_interest_free === "boolean" && document.getElementById("deal-link-inst-free")) {
+            document.getElementById("deal-link-inst-free").checked = data.installment_interest_free;
+          }
+          if (data.shipping_type && document.getElementById("deal-link-ship-type")) {
+            document.getElementById("deal-link-ship-type").value = data.shipping_type;
+          }
+          if (data.shipping_cost && document.getElementById("deal-link-ship-cost")) {
+            document.getElementById("deal-link-ship-cost").value = String(data.shipping_cost);
+          }
+          if (data.pickup_available && document.getElementById("deal-link-pickup")) {
+            document.getElementById("deal-link-pickup").checked = true;
+          }
           if (data.shipping_info && document.getElementById("deal-link-shipping")) {
             document.getElementById("deal-link-shipping").value = data.shipping_info;
           }
           if (data.payment_info && document.getElementById("deal-link-payment")) {
             document.getElementById("deal-link-payment").value = data.payment_info;
           }
-          if (data.image_url && dealImageInput && !dealImageInput.value.trim()) dealImageInput.value = data.image_url;
+          if (data.image_url && dealImageInput && !dealImageInput.value.trim()) {
+            dealImageInput.value = data.image_url;
+            updateDealImagePreview(data.image_url);
+          }
           linkHintEl.textContent = data.note || "Dados preenchidos via Worker/Apify.";
         } catch (err) {
           linkHintEl.textContent = `Não foi possível extrair via Worker (${err.message}). Preencha manualmente.`;
@@ -8344,6 +8515,13 @@ const APP = (() => {
                 condition: picked.condition || "new",
                 price: Number(picked.price),
                 originalPrice: picked.original_price && Number(picked.original_price) > Number(picked.price) ? Number(picked.original_price) : null,
+                pixPrice: picked.pix_price ? Number(picked.pix_price) : null,
+                installmentPrice: picked.installment_price ? Number(picked.installment_price) : null,
+                installmentCount: picked.installment_count ? Math.round(Number(picked.installment_count)) : null,
+                installmentInterestFree: typeof picked.installment_interest_free === "boolean" ? picked.installment_interest_free : null,
+                shippingType: picked.shipping_type || null,
+                shippingCost: picked.shipping_cost ? Number(picked.shipping_cost) : null,
+                pickupAvailable: Boolean(picked.pickup_available),
                 shippingInfo: picked.shipping_info || "",
                 paymentInfo: picked.payment_info || "",
                 couponCode: "",
@@ -8352,7 +8530,10 @@ const APP = (() => {
                 recordedAt: isoDateOffset(0)
               });
               if (!dealNameInput.value.trim()) dealNameInput.value = picked.title;
-              if (picked.image_url && dealImageInput && !dealImageInput.value.trim()) dealImageInput.value = picked.image_url;
+              if (picked.image_url && dealImageInput && !dealImageInput.value.trim()) {
+                dealImageInput.value = picked.image_url;
+                updateDealImagePreview(picked.image_url);
+              }
               renderDraftOffersList();
               btn.textContent = "Incluído ✓";
               btn.disabled = true;
@@ -8377,10 +8558,13 @@ const APP = (() => {
       linkUrlInput.value = "";
       linkPlatInput.value = "";
       document.getElementById("deal-link-price").value = "";
-      if (document.getElementById("deal-link-orig-price")) document.getElementById("deal-link-orig-price").value = "";
-      if (document.getElementById("deal-link-shipping")) document.getElementById("deal-link-shipping").value = "";
-      if (document.getElementById("deal-link-payment")) document.getElementById("deal-link-payment").value = "";
-      if (document.getElementById("deal-link-coupon")) document.getElementById("deal-link-coupon").value = "";
+      ["deal-link-orig-price", "deal-link-pix-price", "deal-link-inst-price", "deal-link-inst-count", "deal-link-ship-cost", "deal-link-shipping", "deal-link-payment", "deal-link-coupon"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      if (document.getElementById("deal-link-ship-type")) document.getElementById("deal-link-ship-type").value = "";
+      if (document.getElementById("deal-link-pickup")) document.getElementById("deal-link-pickup").checked = false;
+      if (document.getElementById("deal-link-inst-free")) document.getElementById("deal-link-inst-free").checked = true;
       document.getElementById("deal-link-note").value = "";
       linkHintEl.textContent = "";
       fb.innerHTML = "";
@@ -8427,6 +8611,13 @@ const APP = (() => {
           condition: o.condition,
           current_price: o.price,
           original_price: o.originalPrice || undefined,
+          pix_price: o.pixPrice || undefined,
+          installment_price: o.installmentPrice || undefined,
+          installment_count: o.installmentCount || undefined,
+          installment_interest_free: typeof o.installmentInterestFree === "boolean" ? o.installmentInterestFree : undefined,
+          shipping_type: o.shippingType || undefined,
+          shipping_cost: o.shippingCost !== null && o.shippingCost !== undefined ? o.shippingCost : undefined,
+          pickup_available: o.pickupAvailable === true,
           shipping_info: o.shippingInfo || undefined,
           payment_info: o.paymentInfo || undefined,
           coupon_code: o.couponCode || undefined,
@@ -8482,6 +8673,7 @@ const APP = (() => {
 
       state.dealsDraftOffers = [];
       form.reset();
+      updateDealImagePreview("");
       document.getElementById("deal-link-date").value = isoDateOffset(0);
       renderDraftOffersList();
       fb.innerHTML = "";
@@ -8616,12 +8808,28 @@ const APP = (() => {
             <option value="used">${esc(t.conditions.used)}</option>
             <option value="refurbished">${esc(t.conditions.refurbished)}</option>
           </select>
-          <input class="text-input t-micro t-mono" id="m-offer-price" type="number" step="0.01" min="0" required placeholder="Preço atual (R$)">
+          <input class="text-input t-micro t-mono" id="m-offer-price" type="number" step="0.01" min="0" placeholder="Preço atual (R$)">
+          <input class="text-input t-micro t-mono" id="m-offer-pix-price" type="number" step="0.01" min="0" placeholder="Preço PIX (R$)">
+          <input class="text-input t-micro t-mono" id="m-offer-inst-price" type="number" step="0.01" min="0" placeholder="Total parcelado (R$)">
+          <input class="text-input t-micro t-mono" id="m-offer-inst-count" type="number" step="1" min="1" max="36" placeholder="Parcelas (ex: 10)">
           <input class="text-input t-micro t-mono" id="m-offer-orig-price" type="number" step="0.01" min="0" placeholder="De (riscado R$)">
-          <input class="text-input t-micro" id="m-offer-shipping" type="text" placeholder="Frete (Full / Prime)">
-          <input class="text-input t-micro" id="m-offer-payment" type="text" placeholder="PIX / 10x s/ juros">
+          <select class="select-input t-micro" id="m-offer-ship-type">
+            <option value="">Frete: Auto</option>
+            <option value="free">Frete grátis</option>
+            <option value="full_prime">Full / Prime</option>
+            <option value="paid">Frete pago</option>
+            <option value="pickup">Retirar em loja/agência</option>
+            <option value="varies">A calcular (CEP)</option>
+          </select>
+          <input class="text-input t-micro t-mono" id="m-offer-ship-cost" type="number" step="0.01" min="0" placeholder="Valor frete (R$)">
+          <input class="text-input t-micro" id="m-offer-shipping" type="text" placeholder="Obs. envio / loja">
+          <input class="text-input t-micro" id="m-offer-payment" type="text" placeholder="Obs. pagamento">
           <input class="text-input t-micro t-mono" id="m-offer-coupon" type="text" placeholder="Cupom (opcional)">
           <input class="text-input t-micro" id="m-offer-label" type="text" placeholder="Obs. adicional">
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;" class="t-micro">
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="m-offer-inst-free" checked> Parcelado sem juros</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="m-offer-pickup"> Retirar em loja/agência</label>
         </div>
         <p class="t-micro" id="m-offer-mismatch-warn" hidden style="color:var(--coral);font-weight:600;margin:0;"></p>
         <div style="display:flex;justify-content:flex-end;">
@@ -8839,10 +9047,23 @@ const APP = (() => {
       offerForm.addEventListener("submit", async e => {
         e.preventDefault();
         const rawUrl = mOfferUrl.value.trim();
-        const price = Number(document.getElementById("m-offer-price").value);
+        const rawPrice = Number(document.getElementById("m-offer-price").value);
+        const pixRaw = Number((document.getElementById("m-offer-pix-price") || {}).value);
+        const instPriceRaw = Number((document.getElementById("m-offer-inst-price") || {}).value);
+        const instCountRaw = Number((document.getElementById("m-offer-inst-count") || {}).value);
+        const instFree = Boolean((document.getElementById("m-offer-inst-free") || {}).checked);
+        const pixPrice = Number.isFinite(pixRaw) && pixRaw > 0 ? pixRaw : null;
+        const installmentPrice = Number.isFinite(instPriceRaw) && instPriceRaw > 0 ? instPriceRaw : null;
+        const installmentCount = Number.isFinite(instCountRaw) && instCountRaw > 1 ? Math.round(instCountRaw) : null;
+        const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : (pixPrice || installmentPrice || 0);
         if (!rawUrl || !Number.isFinite(price) || price <= 0) return;
         const origRaw = Number((document.getElementById("m-offer-orig-price") || {}).value);
         const originalPrice = Number.isFinite(origRaw) && origRaw > price ? origRaw : null;
+        const shipTypeRaw = ((document.getElementById("m-offer-ship-type") || {}).value || "").trim() || null;
+        const shipCostRaw = Number((document.getElementById("m-offer-ship-cost") || {}).value);
+        const shippingCost = Number.isFinite(shipCostRaw) && shipCostRaw > 0 ? shipCostRaw : null;
+        const shippingType = shipTypeRaw || (shippingCost !== null ? "paid" : null);
+        const pickupAvailable = Boolean((document.getElementById("m-offer-pickup") || {}).checked);
         const shippingInfo = ((document.getElementById("m-offer-shipping") || {}).value || "").trim();
         const paymentInfo = ((document.getElementById("m-offer-payment") || {}).value || "").trim();
         const couponCode = ((document.getElementById("m-offer-coupon") || {}).value || "").trim().toUpperCase();
@@ -8865,6 +9086,13 @@ const APP = (() => {
                 condition,
                 current_price: price,
                 original_price: originalPrice || undefined,
+                pix_price: pixPrice || undefined,
+                installment_price: installmentPrice || undefined,
+                installment_count: installmentCount || undefined,
+                installment_interest_free: installmentCount ? instFree : undefined,
+                shipping_type: shippingType || undefined,
+                shipping_cost: shippingType === "paid" && shippingCost !== null ? shippingCost : undefined,
+                pickup_available: pickupAvailable,
                 shipping_info: shippingInfo || undefined,
                 payment_info: paymentInfo || undefined,
                 coupon_code: couponCode || undefined,
@@ -9115,14 +9343,7 @@ const APP = (() => {
               ${stats.offers.slice(0, 3).map((o, idx) => {
                 let locBadge = "";
                 if (o.location && !(o.label || "").includes(o.location)) locBadge = ` · ${o.location}`;
-                const subParts = [];
-                [o.label, o.shippingInfo, o.paymentInfo].forEach(part => {
-                  const clean = (part || "").trim();
-                  if (clean && !subParts.some(existing => existing.toLowerCase().includes(clean.toLowerCase()))) {
-                    subParts.push(clean);
-                  }
-                });
-                const subLine = subParts.join(" · ");
+                const subLine = formatOfferMetaLines(o);
                 return `
                 <a class="deal-offer-row ${idx === 0 ? "is-best" : ""}" href="${esc(safeUrl(o.url) || offerHref)}" target="_blank" rel="noopener noreferrer">
                   <div class="deal-offer-left">

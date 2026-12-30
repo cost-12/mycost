@@ -3,7 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { evaluatePriceAlertCandidate } from "../worker/alerts.ts";
-import { pickPaymentInfo, pickShipping } from "../worker/apify-client.ts";
+import {
+  extractStructuredPayment,
+  extractStructuredShipping,
+  pickImage,
+  pickPaymentInfo,
+  pickShipping,
+} from "../worker/apify-client.ts";
 import {
   detectPlatform,
   formatSmartTitle,
@@ -180,6 +186,31 @@ test("pickPaymentInfo and pickShipping preserve full installments, Pix, and offi
     pickShipping({ freeShipping: true, logisticType: "fulfillment", isOfficialStore: true, officialStoreName: "LG" }),
     "Frete grátis · Full · Loja oficial LG"
   );
+});
+
+test("pickImage reads Amazon highResolutionImages and structured payment/shipping extractors work", () => {
+  assert.equal(
+    pickImage({ highResolutionImages: ["https://m.media-amazon.com/images/I/51SvdybktoL._AC_SL1080_.jpg"] }),
+    "https://m.media-amazon.com/images/I/51SvdybktoL._AC_SL1080_.jpg"
+  );
+
+  const paid = extractStructuredShipping({ delivery: "Entrega R$ 18,90 · Retirar em loja disponível" });
+  assert.equal(paid.shipping_type, "paid");
+  assert.equal(paid.shipping_cost, 18.9);
+  assert.equal(paid.pickup_available, true);
+
+  const full = extractStructuredShipping({ freeShipping: true, logisticType: "fulfillment" });
+  assert.equal(full.shipping_type, "full_prime");
+  assert.equal(full.shipping_cost, null);
+
+  const pay = extractStructuredPayment(
+    { conditionalPrice: 1829, conditionalPriceNote: "no Pix", installments: { quantity: 10, amount: 202.99, total: 2029.9 } },
+    2029.9
+  );
+  assert.equal(pay.pix_price, 1829);
+  assert.equal(pay.installment_count, 10);
+  assert.equal(pay.installment_price, 2029.9);
+  assert.equal(pay.installment_interest_free, true);
 });
 
 test("inline scripts in index.html parse cleanly with Node vm", () => {

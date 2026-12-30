@@ -21,6 +21,9 @@ export type OfferCondition = (typeof OFFER_CONDITIONS)[number];
 export const DEAL_STATUSES = ["promocao", "pesquisando", "comprado", "arquivado"] as const;
 export type DealStatus = (typeof DEAL_STATUSES)[number];
 
+export const SHIPPING_TYPES = ["free", "full_prime", "paid", "pickup", "varies"] as const;
+export type ShippingType = (typeof SHIPPING_TYPES)[number];
+
 export interface CuratedProductRow {
   id: string;
   name: string;
@@ -54,6 +57,13 @@ export interface ProductOfferRow {
   location: string | null;
   coupon_code: string | null;
   payment_info: string | null;
+  pix_price?: number | null;
+  installment_price?: number | null;
+  installment_count?: number | null;
+  installment_interest_free?: number | null;
+  shipping_type?: ShippingType | null;
+  shipping_cost?: number | null;
+  pickup_available?: number | null;
   last_alerted_at?: string | null;
   last_alerted_price?: number | null;
   is_active: number;
@@ -144,6 +154,13 @@ export interface ParsedLinkMetadata {
   original_price?: number | null;
   shipping_info?: string | null;
   payment_info?: string | null;
+  pix_price?: number | null;
+  installment_price?: number | null;
+  installment_count?: number | null;
+  installment_interest_free?: boolean | null;
+  shipping_type?: ShippingType | null;
+  shipping_cost?: number | null;
+  pickup_available?: boolean;
   fetched_metadata: boolean;
   note: string;
 }
@@ -159,6 +176,13 @@ export interface CreateOfferInput {
   location?: string;
   coupon_code?: string;
   payment_info?: string;
+  pix_price?: number | null;
+  installment_price?: number | null;
+  installment_count?: number | null;
+  installment_interest_free?: boolean | null;
+  shipping_type?: ShippingType | null;
+  shipping_cost?: number | null;
+  pickup_available?: boolean;
   recorded_at?: string;
 }
 
@@ -214,6 +238,13 @@ export interface UpdateOfferInput {
   location?: string | null;
   coupon_code?: string | null;
   payment_info?: string | null;
+  pix_price?: number | null;
+  installment_price?: number | null;
+  installment_count?: number | null;
+  installment_interest_free?: boolean | null;
+  shipping_type?: ShippingType | null;
+  shipping_cost?: number | null;
+  pickup_available?: boolean;
   is_active?: boolean;
   recorded_at?: string;
   snapshot_note?: string;
@@ -233,6 +264,10 @@ export function isValidOfferCondition(val: unknown): val is OfferCondition {
 
 export function isValidStatus(val: unknown): val is DealStatus {
   return typeof val === "string" && (DEAL_STATUSES as readonly string[]).includes(val);
+}
+
+export function isValidShippingType(val: unknown): val is ShippingType {
+  return typeof val === "string" && (SHIPPING_TYPES as readonly string[]).includes(val);
 }
 
 export function isIsoDate(val: unknown): val is string {

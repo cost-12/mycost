@@ -53,5 +53,6 @@ jobs:
           .read migrations/0002_auto_track_alerts.sql
           .read migrations/0003_new_products_expansion.sql
           .read migrations/0004_bidirectional_price_alerts.sql
+          .read migrations/0005_structured_payment_shipping.sql
           PRAGMA foreign_key_check;
           SQL

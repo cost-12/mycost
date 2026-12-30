@@ -275,8 +275,10 @@ export async function createCuratedProduct(
         `INSERT INTO product_offers (
           id, product_id, platform, url, label, condition, current_price,
           original_price, shipping_info, location, coupon_code, payment_info,
+          pix_price, installment_price, installment_count, installment_interest_free,
+          shipping_type, shipping_cost, pickup_available,
           is_active, recorded_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
       ).bind(
         offerId,
         productId,
@@ -290,6 +292,13 @@ export async function createCuratedProduct(
         rawOffer.location?.trim() || extractLocationFromUrl(parsedUrl),
         rawOffer.coupon_code?.trim().toUpperCase() || null,
         rawOffer.payment_info?.trim() || null,
+        rawOffer.pix_price ?? null,
+        rawOffer.installment_price ?? null,
+        rawOffer.installment_count ?? null,
+        rawOffer.installment_interest_free === true ? 1 : rawOffer.installment_interest_free === false ? 0 : null,
+        rawOffer.shipping_type ?? null,
+        rawOffer.shipping_cost ?? null,
+        rawOffer.pickup_available === true ? 1 : 0,
         recDate,
         nowIso,
         nowIso
@@ -419,8 +428,10 @@ export async function addOfferToProduct(
       `INSERT INTO product_offers (
         id, product_id, platform, url, label, condition, current_price,
         original_price, shipping_info, location, coupon_code, payment_info,
+        pix_price, installment_price, installment_count, installment_interest_free,
+        shipping_type, shipping_cost, pickup_available,
         is_active, recorded_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
     ).bind(
       offerId,
       productId,
@@ -434,6 +445,13 @@ export async function addOfferToProduct(
       input.location?.trim() || extractLocationFromUrl(parsedUrl),
       input.coupon_code?.trim().toUpperCase() || null,
       input.payment_info?.trim() || null,
+      input.pix_price ?? null,
+      input.installment_price ?? null,
+      input.installment_count ?? null,
+      input.installment_interest_free === true ? 1 : input.installment_interest_free === false ? 0 : null,
+      input.shipping_type ?? null,
+      input.shipping_cost ?? null,
+      input.pickup_available === true ? 1 : 0,
       recDate,
       nowIso,
       nowIso
@@ -485,7 +503,9 @@ export async function updateOffer(
       `UPDATE product_offers
        SET platform = ?, url = ?, label = ?, condition = ?, current_price = ?,
            original_price = ?, shipping_info = ?, location = ?, coupon_code = ?,
-           payment_info = ?, is_active = ?, recorded_at = ?, updated_at = ?
+           payment_info = ?, pix_price = ?, installment_price = ?, installment_count = ?,
+           installment_interest_free = ?, shipping_type = ?, shipping_cost = ?, pickup_available = ?,
+           is_active = ?, recorded_at = ?, updated_at = ?
        WHERE id = ?`
     ).bind(
       nextPlatform,
@@ -498,6 +518,23 @@ export async function updateOffer(
       patch.location !== undefined ? patch.location : existing.location,
       patch.coupon_code !== undefined ? (patch.coupon_code?.trim().toUpperCase() || null) : existing.coupon_code,
       patch.payment_info !== undefined ? (patch.payment_info?.trim() || null) : existing.payment_info,
+      patch.pix_price !== undefined ? patch.pix_price : (existing.pix_price ?? null),
+      patch.installment_price !== undefined ? patch.installment_price : (existing.installment_price ?? null),
+      patch.installment_count !== undefined ? patch.installment_count : (existing.installment_count ?? null),
+      patch.installment_interest_free !== undefined
+        ? patch.installment_interest_free === true
+          ? 1
+          : patch.installment_interest_free === false
+          ? 0
+          : null
+        : (existing.installment_interest_free ?? null),
+      patch.shipping_type !== undefined ? patch.shipping_type : (existing.shipping_type ?? null),
+      patch.shipping_cost !== undefined ? patch.shipping_cost : (existing.shipping_cost ?? null),
+      patch.pickup_available !== undefined
+        ? patch.pickup_available
+          ? 1
+          : 0
+        : (existing.pickup_available ?? 0),
       patch.is_active !== undefined ? (patch.is_active ? 1 : 0) : existing.is_active,
       nextDate,
       nowIso,

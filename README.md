@@ -26,7 +26,7 @@ O projeto combina:
 | `worker/apify-client.ts` | Cliente da API Apify (`run-sync-get-dataset-items`) para busca e extração em OLX, Mercado Livre, Amazon BR e Shopee BR. |
 | `worker/security.ts` | Allowlist de CORS, headers de segurança HTTP (`applySecurityHeaders`, `jsonResponse`), logs JSON estruturados e autenticação `ADMIN_SECRET` em tempo constante (SHA-256 + `timingSafeEqual`). |
 | `worker/types.ts` / `worker/env.d.ts` | Tipos de domínio (`CuratedDealDTO`, ofertas, snapshots, `PriceAlertRow`) e tipagem dos bindings/handlers do Worker (`DB`, `ASSETS`, `scheduled`, secrets). |
-| `migrations/` | Migrações incrementais do Cloudflare D1: `0001_curated_deals.sql`, `0002_auto_track_alerts.sql`, `0003_new_products_expansion.sql` (9 categorias, cupom, pagamento, `official_promo`) e `0004_bidirectional_price_alerts.sql` (alerta `price_increase` e cooldown por oferta). |
+| `migrations/` | Migrações incrementais do Cloudflare D1: `0001` → `0005` (`0003` expande categorias/cupom/pagamento, `0004` adiciona `price_increase` e cooldown por oferta, `0005` adiciona campos estruturados de PIX, parcelado, modalidade/valor de frete e retirada em loja/agência). |
 | `wrangler.jsonc` | Configuração do Worker `mycost`, observabilidade (logs/traces + `CF_VERSION_METADATA`), Cron Trigger 3x/dia (`0 11,17,23 * * *`), binding `ASSETS` (`./dist`), D1 `mycost-deals-db` e variáveis públicas (incl. Sentry). |
 | `vite.config.ts` | Configuração do Vite 8 + plugin `aisSyncStaticAndImportmapPlugin` (importmaps e cópia de assets estáticos não importados via ES module). |
 | `src/sentry.ts` | Inicialização do `@sentry/browser` (`mycost-frontend`) com Tracing distribuído, Session Replay e release automático em build. |
@@ -131,10 +131,10 @@ npm run db:migrate:remote  # Aplica migrations/ no D1 remoto (produção)
 | `PATCH/DELETE /api/admin/offers/:id` | Edita oferta (gravando snapshot automático quando o preço muda) ou exclui oferta. |
 | `POST /api/admin/products/:id/snapshots` / `DELETE /api/admin/snapshots/:id` | Registra ou remove cotações históricas manuais por período (`YYYY-MM-DD`). |
 
-### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` → `0004_bidirectional_price_alerts.sql`)
+### Schema Cloudflare D1 (`migrations/0001_curated_deals.sql` → `0005_structured_payment_shipping.sql`)
 
 - **`curated_products`**: `id`, `name`, `category` (9 categorias: `Monitores`, `Periféricos`, `Armazenamento`, `PC & Hardware`, `Smartphones`, `Laptops`, `Consoles`, `Bolsas & Cases`, `Mobile/Reposição`), `condition_scope` (`new|used|both`), `status` (`promocao|pesquisando|comprado|arquivado`), `target_price`, `specs`, `pros`, `cons`, `verdict`, `image_url`, `is_featured`, `auto_track` (opt-in Cron 3x/dia), `last_alerted_at`, `last_alerted_price`, `created_at`, `updated_at`.
-- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `shipping_info`, `location`, `coupon_code`, `payment_info`, `last_alerted_at`, `last_alerted_price`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
+- **`product_offers`**: `id`, `product_id` (FK cascade), `platform`, `url`, `label`, `condition`, `current_price`, `original_price`, `pix_price`, `installment_price`, `installment_count`, `installment_interest_free`, `shipping_type` (`free|full_prime|paid|pickup|varies`), `shipping_cost`, `pickup_available`, `shipping_info`, `location`, `coupon_code`, `payment_info`, `last_alerted_at`, `last_alerted_price`, `is_active`, `recorded_at`, `created_at`, `updated_at`.
 - **`price_snapshots`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `platform`, `condition`, `price`, `recorded_at`, `note`, `created_at`.
 - **`price_alerts`**: `id`, `product_id` (FK cascade), `offer_id` (FK set null), `alert_type` (`target_reached|price_drop|price_increase|official_promo|test`), `previous_price`, `new_price`, `target_price`, `drop_pct`, `platform`, `url`, `delivered`, `delivery_error`, `created_at`.
 
